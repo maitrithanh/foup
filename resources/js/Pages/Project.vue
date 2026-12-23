@@ -1,7 +1,7 @@
 <script setup>
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { computed, defineAsyncComponent, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
-import { ChevronRight, Columns3, List, Plus, Search } from '@lucide/vue';
+import { AlignLeft, ChevronRight, Plus, Search } from '@lucide/vue';
 import { DialogContent, DialogPortal, DialogRoot } from 'reka-ui';
 import AssigneePicker from '../Components/AssigneePicker.vue';
 import AvatarStack from '../Components/AvatarStack.vue';
@@ -13,7 +13,9 @@ import LabelChip from '../Components/LabelChip.vue';
 import OptionIcon from '../Components/OptionIcon.vue';
 import Picker from '../Components/Picker.vue';
 import ProjectHeader from '../Components/ProjectHeader.vue';
+import StatusChip from '../Components/StatusChip.vue';
 import TaskPanel from '../Components/TaskPanel.vue';
+import { view } from '../projectView';
 import { ask, day, find, isClosed, isOverdue, PRIORITIES, repeatLabel, STATUSES, toast, userOption } from '../lib';
 
 const RichText = defineAsyncComponent(() => import('../Components/RichText.vue'));
@@ -23,8 +25,6 @@ const page = usePage();
 const base = computed(() => `/w/${page.props.workspace.slug}/p/${props.project.key}`);
 const canEdit = computed(() => props.project.role !== 'viewer');
 
-const view = ref(localStorage.getItem('view') === 'board' ? 'board' : 'list');
-watch(view, (v) => localStorage.setItem('view', v));
 const search = ref('');
 const who = ref('all');
 const label = ref(0);
@@ -44,6 +44,15 @@ const shown = computed(() => {
         .sort((a, b) => a.position - b.position || a.id - b.id);
 });
 const groups = computed(() => STATUSES.map((s) => ({ ...s, status: s.value, items: shown.value.filter((t) => t.status === s.value) })));
+
+// Đang lọc thì chỉ hiện nhóm có kết quả; không lọc thì nhóm đang mở luôn hiện để còn thêm việc.
+const filtering = computed(() => !!search.value.trim() || who.value !== 'all' || !!label.value);
+const listGroups = computed(() => groups.value.filter((g) => g.items.length || (canEdit.value && !filtering.value && !isClosed(g))));
+const folded = ref(JSON.parse(localStorage.getItem('folded') ?? '["cancelled"]'));
+const fold = (status, open) => {
+    folded.value = open ? folded.value.filter((s) => s !== status) : [...new Set([...folded.value, status])];
+    localStorage.setItem('folded', JSON.stringify(folded.value));
+};
 
 const total = computed(() => props.tasks.filter((t) => t.status !== 'cancelled').length);
 const done = computed(() => props.tasks.filter((t) => t.status === 'done').length);
@@ -201,30 +210,24 @@ const drop = (group, before) => {
                 </div>
                 <Picker v-model="who" label="Lọc theo người làm" :options="people" class="max-w-52" />
                 <Picker v-if="labels.length" v-model="label" label="Lọc theo nhãn" :options="labelOptions" class="max-w-44" />
-                <div class="bg-muted ml-auto flex rounded-lg p-0.75" role="group" aria-label="Kiểu xem">
-                    <button
-                        v-for="v in [{ key: 'list', label: 'Danh sách', icon: List }, { key: 'board', label: 'Bảng', icon: Columns3 }]" :key="v.key"
-                        class="flex h-7.5 items-center gap-1.5 rounded-md px-2.5 font-medium transition-colors pointer-coarse:h-9" :class="view === v.key ? 'bg-background text-primary shadow-xs' : 'text-muted-foreground hover:text-foreground'"
-                        :aria-pressed="view === v.key" @click="view = v.key"
-                    ><component :is="v.icon" class="size-4" aria-hidden="true" />{{ v.label }}</button>
-                </div>
+                <button v-if="canEdit" class="btn btn-primary ml-auto" @click="add('todo')"><Plus />Việc mới</button>
             </div>
 
-            <div v-if="view === 'list'" class="@container mt-5 grid grid-cols-1 gap-7">
-                <details v-for="g in groups" :key="g.status" class="group/section relative" :open="g.status !== 'cancelled'">
-                    <summary class="flex h-9 cursor-pointer list-none items-center gap-2 rounded-md [&::-webkit-details-marker]:hidden">
-                        <ChevronRight class="text-muted-foreground size-4 transition-transform group-open/section:rotate-90" aria-hidden="true" />
-                        <span class="inline-flex h-6 items-center gap-1.5 rounded-md px-2" :class="g.tint"><OptionIcon :option="g" class="size-3.5!" /><h2 class="text-[0.8125rem]">{{ g.label }}</h2></span>
+            <div v-if="view === 'list'" class="@container mt-3">
+                <div aria-hidden="true" class="text-muted-foreground bg-background sticky top-22 z-5 hidden h-8 grid-cols-[2rem_4rem_minmax(0,1fr)_10rem_8rem_8rem] items-center gap-x-2 border-b pr-3 pl-6 text-xs @3xl:grid">
+                    <span /><span>Mã</span><span>Tên</span><span class="px-2">Người làm</span><span class="px-2">Hạn chót</span><span class="px-2">Ưu tiên</span>
+                </div>
+                <p v-if="!listGroups.length" class="text-muted-foreground py-14 text-center">{{ filtering ? 'Không có việc nào khớp bộ lọc.' : 'Dự án chưa có việc nào.' }}</p>
+                <details v-for="g in listGroups" :key="g.status" class="group/section mt-4" :open="filtering || !folded.includes(g.status)" @toggle="filtering || fold(g.status, $event.target.open)">
+                    <summary class="flex h-9 w-fit cursor-pointer list-none items-center gap-2 rounded-md pr-2 [&::-webkit-details-marker]:hidden">
+                        <ChevronRight class="text-muted-foreground size-4 group-open/section:rotate-90" aria-hidden="true" />
+                        <StatusChip :status="g" />
                         <span class="text-muted-foreground tabular-nums">{{ g.items.length }}</span>
                     </summary>
-                    <button v-if="canEdit && !isClosed(g)" class="btn btn-ghost btn-sm absolute top-0.5 right-0" :aria-label="`Thêm việc vào ${g.label}`" @click="add(g.status)"><Plus />Thêm việc</button>
-                    <ul>
-                        <li v-if="g.items.length" aria-hidden="true" class="text-muted-foreground hidden h-8 grid-cols-[2rem_4rem_minmax(0,1fr)_10rem_8rem_8rem] items-center gap-x-2 pr-3 pl-2 text-xs @3xl:grid">
-                            <span /><span>Mã</span><span>Tên</span><span class="px-2">Người làm</span><span class="px-2">Hạn chót</span><span class="px-2">Ưu tiên</span>
-                        </li>
+                    <ul class="pl-4">
                         <li
                             v-for="t in g.items" :key="t.id"
-                            class="hover:bg-muted/50 grid min-h-11 @3xl:min-h-9 @3xl:py-0.5 grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-x-2 border-t py-1 pr-3 pl-2 @3xl:grid-cols-[2rem_4rem_minmax(0,1fr)_10rem_8rem_8rem]" :class="{ 'bg-primary/8!': task?.id === t.id }"
+                            class="hover:bg-muted/50 grid min-h-11 @3xl:min-h-9 @3xl:py-0.5 grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-x-2 border-b py-1 pr-3 pl-2 @3xl:grid-cols-[2rem_4rem_minmax(0,1fr)_10rem_8rem_8rem]" :class="{ 'bg-primary/8!': task?.id === t.id }"
                         >
                             <InlineCell :label="`Trạng thái của ${t.title}: ${g.label}`" :disabled="!canEdit" class="[&>button]:size-8 [&>button]:justify-center [&>button]:p-0">
                                 <OptionIcon :option="g" />
@@ -232,7 +235,7 @@ const drop = (group, before) => {
                             </InlineCell>
                             <span class="text-muted-foreground text-xs tabular-nums @max-3xl:hidden">{{ project.key }}-{{ t.number }}</span>
                             <Link :href="open(t)" preserve-state preserve-scroll class="min-w-0 py-1 break-words @3xl:py-0.5" :class="{ 'text-muted-foreground': isClosed(t) }">
-                                <span class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 @3xl:flex-nowrap"><span class="min-w-0 @3xl:line-clamp-1">{{ t.title }}</span><LabelChip v-for="l in t.labels.slice(0, 2)" :key="l.id" :label="l" class="@3xl:shrink-0" /><span v-if="t.labels.length > 2" class="text-muted-foreground shrink-0 text-xs" :title="t.labels.map((l) => l.name).join(', ')">+{{ t.labels.length - 2 }}</span></span>
+                                <span class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 @3xl:flex-nowrap"><span class="min-w-0 @3xl:line-clamp-1">{{ t.title }}</span><AlignLeft v-if="t.has_description" class="text-muted-foreground size-3.5 shrink-0" aria-label="Có mô tả" /><LabelChip v-for="l in t.labels.slice(0, 2)" :key="l.id" :label="l" class="@3xl:shrink-0" /><span v-if="t.labels.length > 2" class="text-muted-foreground shrink-0 text-xs" :title="t.labels.map((l) => l.name).join(', ')">+{{ t.labels.length - 2 }}</span></span>
                                 <span v-if="t.parent" class="text-muted-foreground block truncate text-xs">Thuộc {{ t.parent.title }}</span>
                                 <!-- Khung hẹp: gom thông tin phụ thành một dòng dưới tên. -->
                                 <span class="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-3 text-xs @3xl:hidden">
@@ -257,6 +260,9 @@ const drop = (group, before) => {
                                 <template #editor="{ close: done }"><Picker default-open variant="ghost" label="Ưu tiên" :options="PRIORITIES" :model-value="t.priority" @update:model-value="patch(t.number, { priority: $event })" @close="done" /></template>
                             </InlineCell>
                         </li>
+                        <li v-if="canEdit && !isClosed(g)">
+                            <button class="text-muted-foreground hover:bg-muted/50 hover:text-foreground flex h-9 w-full items-center gap-2 rounded-md pl-4 text-[0.8125rem] pointer-coarse:h-11" :aria-label="`Thêm việc vào ${g.label}`" @click="add(g.status)"><Plus class="size-4" aria-hidden="true" />Thêm việc</button>
+                        </li>
                     </ul>
                 </details>
             </div>
@@ -268,12 +274,12 @@ const drop = (group, before) => {
                     @dragover.prevent="over = g.status" @drop.prevent="drop(g)"
                 >
                     <div class="flex h-8 items-center gap-2 px-1.5">
-                        <span class="inline-flex h-6 items-center gap-1.5 rounded-md px-2" :class="g.tint"><OptionIcon :option="g" class="size-3.5!" /><h2 class="text-[0.8125rem]">{{ g.label }}</h2></span><span class="text-muted-foreground tabular-nums">{{ g.items.length }}</span>
+                        <StatusChip :status="g" /><span class="text-muted-foreground tabular-nums">{{ g.items.length }}</span>
                     </div>
                     <ul class="mt-1.5 flex min-h-20 flex-1 flex-col gap-2">
                         <li
                             v-for="t in g.items" :key="t.id" :draggable="canEdit"
-                            class="bg-background hover:border-ring rounded-lg border shadow-xs transition-colors" :class="{ 'opacity-40': dragging?.id === t.id, 'border-ring': task?.id === t.id }"
+                            class="bg-background hover:border-ring rounded-lg border transition-colors" :class="{ 'opacity-40': dragging?.id === t.id, 'border-ring': task?.id === t.id }"
                             @dragstart="dragging = t; $event.dataTransfer.setData('text/plain', t.title)" @dragend="dragging = over = null"
                             @dragover.prevent @drop.prevent.stop="drop(g, t)"
                         >

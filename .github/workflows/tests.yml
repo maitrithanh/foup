@@ -31,6 +31,7 @@ jobs:
       - run: composer install --prefer-dist --no-progress
       - run: cp .env.example .env && php artisan key:generate
       - run: vendor/bin/pint --test
+      - run: composer audit
       - run: php artisan test
 
   assets:
@@ -43,4 +44,18 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
+      - run: npm audit --omit=dev
       - run: npm run build
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up -d --build --wait --wait-timeout 300
+      - name: Mở trang đăng nhập và nạp file giao diện
+        run: |
+          page=$(curl -fsS http://localhost:8000/login)
+          curl -fsS -o /dev/null "http://localhost:8000$(echo "$page" | grep -oE '/build/assets/app-[^"]+\.js' | head -1)"
+      - if: failure()
+        run: docker compose logs --tail 100

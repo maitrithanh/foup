@@ -261,4 +261,66 @@ class FeaturesTest extends TestCase
         $this->assertSame(['Quy trình'], $titles('hoàn tiền'));
         $this->actingAs($this->outsider)->getJson('/w/acme/search?q=thanh')->assertNotFound();
     }
+
+    public function test_pages_outside_a_workspace_keep_the_last_one_open(): void
+    {
+        $second = Workspace::create(['name' => 'Zeta', 'slug' => 'zeta']);
+        $second->members()->attach($this->owner, ['role' => 'owner']);
+        $shows = fn (?string $slug) => $this->get('/account/mcp')->assertInertia(fn (Page $page) => $page->where('workspace.slug', $slug));
+        $shows('acme');
+        $this->get('/w/zeta');
+        $shows('zeta');
+        $this->get('/')->assertRedirect('/w/zeta');
+        // Không còn là thành viên thì không thấy nữa.
+        $second->members()->detach($this->owner);
+        $shows('acme');
+        $this->actingAs($this->outsider)->get('/account/mcp')->assertInertia(fn (Page $page) => $page->where('workspace', null));
+    }
+
+    public function test_members_page_hides_invitations_and_settings_from_members(): void
+    {
+        Workspace::firstWhere('slug', 'acme')->members()->syncWithoutDetaching([$this->outsider->id => ['role' => 'member']]);
+        $this->post('/w/acme/invitations', ['email' => 'moi@foup.test', 'role' => 'member']);
+        $this->get('/w/acme/settings')->assertInertia(fn (Page $page) => $page->has('invitations', 1)->has('members.0.joined_at'));
+        $this->get('/w/acme/settings/general')->assertOk();
+        $this->actingAs($this->outsider)->get('/w/acme/settings')->assertInertia(fn (Page $page) => $page->has('invitations', 0));
+        $this->get('/w/acme/settings/general')->assertForbidden();
+    }
+
+    public function test_invite_only_mode_accepts_the_invited_email_alone(): void
+    {
+        config(['app.registration' => false]);
+        $this->post('/w/acme/invitations', ['email' => 'Moi@x.vn', 'role' => 'member']);
+        auth()->logout();
+        $data = ['name' => 'Mới', 'password' => 'matkhau123'];
+        $this->post('/register', [...$data, 'email' => 'la@x.vn'])->assertSessionHasErrors('email');
+        $this->assertGuest();
+        $this->post('/register', [...$data, 'email' => 'moi@x.vn'])->assertSessionHasNoErrors();
+        $this->assertAuthenticated();
+    }
+
+    public function test_deleting_an_account_needs_the_password_and_no_owned_workspace(): void
+    {
+        $task = $this->task('Giữ lại', [], $this->member);
+        $this->delete('/account', ['password' => 'password'])->assertSessionHasErrors('password');
+        $this->w->delete();
+        $this->delete('/account', ['password' => 'password'])->assertSessionHasErrors('password');
+        $this->assertModelExists($this->owner);
+
+        $this->member->createToken('ai');
+        $this->actingAs($this->member)->delete('/account', ['password' => 'sai'])->assertSessionHasErrors('password');
+        $this->delete('/account', ['password' => 'password'])->assertRedirect('/login');
+        $this->assertModelMissing($this->member);
+        $this->assertDatabaseEmpty('personal_access_tokens');
+        $this->assertNull($task->fresh()->creator_id);
+        $this->assertGuest();
+    }
+
+    public function test_pages_send_security_headers(): void
+    {
+        $response = $this->get('/account')->assertHeader('X-Frame-Options', 'DENY')->assertHeader('X-Content-Type-Options', 'nosniff');
+        $this->assertStringContainsString("frame-ancestors 'none'", $response->headers->get('Content-Security-Policy'));
+        $response->assertHeaderMissing('Strict-Transport-Security');
+        $this->get('https://localhost/account')->assertHeader('Strict-Transport-Security');
+    }
 }

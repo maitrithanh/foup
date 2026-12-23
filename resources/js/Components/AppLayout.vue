@@ -68,7 +68,9 @@ const remember = (id, open) => {
     localStorage.setItem('closedFolders', JSON.stringify(closed.value));
 };
 const removeFolder = async (f) =>
-    (await ask(`Xoá thư mục “${f.name}”?`, 'Các dự án bên trong vẫn còn, chỉ được đưa ra ngoài.', 'Xoá thư mục')) && router.delete(`/w/${ws.value.slug}/folders/${f.id}`, { preserveScroll: true });
+    (await ask(`Xoá thư mục “${f.name}”?`, inFolder(f.id).length
+        ? `${inFolder(f.id).length} dự án bên trong cũng vào thùng rác, khôi phục được trong 30 ngày. Muốn giữ dự án nào, hãy đưa nó ra khỏi thư mục trước.`
+        : 'Thư mục đang trống.', 'Xoá thư mục')) && router.delete(`/w/${ws.value.slug}/folders/${f.id}`, { preserveScroll: true });
 
 const nav = (href, exact = false) => {
     const url = page.url.split('?')[0];
@@ -112,7 +114,7 @@ const nav = (href, exact = false) => {
             <nav v-if="ws" aria-label="Workspace" class="grid grid-cols-1 gap-0.5">
                 <button type="button" :class="nav('#')" @click="menuOpen = false; searching = true"><Icon name="search" />Tìm kiếm<kbd class="text-muted-foreground ml-auto font-sans text-xs font-normal opacity-70 pointer-coarse:hidden">Ctrl K</kbd></button>
                 <Link :href="`/w/${ws.slug}`" :class="nav(`/w/${ws.slug}`, true)"><Icon name="tasks" />Việc của tôi</Link>
-                <Link :href="`/w/${ws.slug}/settings`" :class="nav(`/w/${ws.slug}/settings`)"><Icon name="settings" />Thành viên và cài đặt</Link>
+                <Link :href="`/w/${ws.slug}/settings`" :class="nav(page.url.split('?')[0] === `/w/${ws.slug}/clickup` ? page.url : `/w/${ws.slug}/settings`)"><Icon name="settings" />{{ ['owner', 'admin'].includes(ws.role) ? 'Thành viên và cài đặt' : 'Thành viên' }}</Link>
                 <Link :href="`/w/${ws.slug}/trash`" :class="nav(`/w/${ws.slug}/trash`)"><Icon name="trash" />Thùng rác</Link>
             </nav>
 
@@ -163,7 +165,7 @@ const nav = (href, exact = false) => {
             </nav>
 
             <DropdownMenuRoot>
-                <DropdownMenuTrigger class="hover:bg-muted/60 mt-auto flex h-10 items-center gap-2 rounded-md px-1.5 text-left pointer-coarse:h-12" aria-label="Tài khoản">
+                <DropdownMenuTrigger class="hover:bg-muted/60 mt-auto flex h-10 items-center gap-2 rounded-md px-1.5 text-left pointer-coarse:h-12" :class="/^\/(account|admin)/.test(page.url) && 'bg-primary/8 text-primary'" aria-label="Tài khoản">
                     <Avatar :user="page.props.user" class="size-6!" />
                     <span class="min-w-0 flex-1 truncate text-[0.8125rem] font-medium" :title="page.props.user.email">{{ page.props.user.name }}</span>
                     <Icon name="down" class="text-muted-foreground size-3.5 shrink-0" />
@@ -177,7 +179,7 @@ const nav = (href, exact = false) => {
                         <DropdownMenuRadioGroup :model-value="theme" aria-label="Giao diện" class="bg-muted my-1 grid grid-cols-3 rounded-lg p-0.75" @update:model-value="setTheme">
                             <DropdownMenuRadioItem
                                 v-for="t in THEMES" :key="t.key" :value="t.key" :aria-label="t.label" :title="t.label"
-                                class="text-muted-foreground data-highlighted:text-foreground data-[state=checked]:bg-popover data-[state=checked]:text-primary grid h-7.5 cursor-pointer place-items-center rounded-md outline-none data-highlighted:ring-2 data-highlighted:ring-ring/40 data-[state=checked]:shadow-xs pointer-coarse:h-10" @select.prevent
+                                class="text-muted-foreground data-highlighted:text-foreground data-[state=checked]:bg-popover data-[state=checked]:text-primary grid h-7.5 cursor-pointer place-items-center rounded-md outline-none data-highlighted:ring-2 data-highlighted:ring-ring/40 pointer-coarse:h-10" @select.prevent
                             ><component :is="t.icon" class="size-4" aria-hidden="true" /></DropdownMenuRadioItem>
                         </DropdownMenuRadioGroup>
                         <DropdownMenuSeparator class="bg-border -mx-1 my-1 h-px" />
@@ -188,7 +190,7 @@ const nav = (href, exact = false) => {
         </aside>
 
         <!-- Từ cỡ lg khung này tự cuộn; scroll-region để Inertia đưa về đầu khi chuyển trang. -->
-        <main scroll-region class="bg-background min-w-0 lg:overflow-y-auto lg:rounded-xl lg:border lg:shadow-xs">
+        <main scroll-region class="bg-background min-w-0 lg:overflow-y-auto lg:rounded-xl lg:border">
             <p v-if="page.props.mail && !page.props.user.verified" class="bg-warning/10 flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 pr-16 md:px-6"><span>Xác minh {{ page.props.user.email }} để nhận lời mời ngay trong FoUp.</span><button class="text-primary font-medium hover:underline" @click="resend">Gửi lại thư</button></p>
             <slot />
         </main>

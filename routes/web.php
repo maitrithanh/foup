@@ -20,7 +20,7 @@ use Inertia\Inertia;
 
 Route::middleware('guest')->group(function () {
     Route::inertia('/login', 'Auth', ['mode' => 'login'])->name('login');
-    Route::inertia('/register', 'Auth', ['mode' => 'register']);
+    Route::get('/register', fn () => Inertia::render('Auth', ['mode' => 'register', 'inviteOnly' => ! config('app.registration')]));
     Route::inertia('/forgot-password', 'Password', ['token' => null]);
     Route::get('/reset-password/{token}', fn (string $token) => Inertia::render('Password', ['token' => $token]))->name('password.reset');
     Route::middleware('throttle:10,1')->group(function () {
@@ -43,6 +43,7 @@ Route::middleware('auth')->group(function () {
 
     Route::inertia('/account', 'Account');
     Route::put('/account', [AuthController::class, 'updateAccount']);
+    Route::delete('/account', [AuthController::class, 'destroyAccount'])->middleware('throttle:10,1');
 
     Route::post('/inbox/read', function (Request $request) {
         InboxItem::where('user_id', $request->user()->id)->whereNull('read_at')->update(['read_at' => now()]);
@@ -70,7 +71,8 @@ Route::middleware('auth')->group(function () {
 
     Route::prefix('w/{workspace}')->middleware('can:view,workspace')->group(function () {
         Route::get('/', [WorkspaceController::class, 'show'])->name('workspace');
-        Route::get('/settings', [WorkspaceController::class, 'settings']);
+        Route::get('/settings', [WorkspaceController::class, 'members']);
+        Route::get('/settings/general', [WorkspaceController::class, 'settings'])->middleware('can:manage,workspace');
         Route::get('/search', SearchController::class)->middleware('throttle:120,1');
         Route::get('/trash', [TrashController::class, 'index']);
         Route::post('/trash/{type}/{id}', [TrashController::class, 'restore'])->whereIn('type', ['task', 'document', 'project'])->whereNumber('id');

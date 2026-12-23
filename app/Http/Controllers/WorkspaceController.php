@@ -24,7 +24,7 @@ class WorkspaceController extends Controller
 {
     public function home(Request $request)
     {
-        $workspace = $request->user()->workspaces()->orderBy('name')->first();
+        $workspace = $request->user()->lastWorkspace($request->session()->get('workspace'));
 
         return $workspace ? redirect()->route('workspace', $workspace) : Inertia::render('Home');
     }
@@ -68,7 +68,7 @@ class WorkspaceController extends Controller
                 'tasks as total' => fn ($q) => $q->where('status', '!=', 'cancelled'),
                 'tasks as done' => fn ($q) => $q->where('status', 'done'),
             ])->get()->map->only('id', 'name', 'key', 'total', 'done'),
-            'recent' => Task::with(['project:id,key', 'assignees:id,name,avatar'])
+            'recent' => Task::with(['project:id,key,name', 'assignees:id,name,avatar'])
                 ->whereIn('project_id', $visible()->select('id')->reorder())
                 ->latest('updated_at')->latest('id')->limit(8)->get(['id', 'project_id', 'number', 'title', 'status', 'updated_at']),
             'tasks' => Task::with('project:id,key,name')
@@ -80,19 +80,23 @@ class WorkspaceController extends Controller
         ]);
     }
 
-    public function settings(Request $request, Workspace $workspace)
+    public function members(Request $request, Workspace $workspace)
     {
-        $canManage = $workspace->isManagedBy($request->user());
-
-        return Inertia::render('WorkspaceSettings', [
+        return Inertia::render('WorkspaceMembers', [
             'members' => $workspace->members()->orderBy('name')->get()
-                ->map(fn (User $u) => ['id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'avatar' => $u->avatar, 'role' => $u->pivot->role]),
-            'labels' => $canManage ? $workspace->labels()->get(['id', 'name', 'color']) : [],
-            'mcpEnabled' => $workspace->mcp_enabled,
-            'invitations' => $canManage
+                ->map(fn (User $u) => ['id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'avatar' => $u->avatar, 'role' => $u->pivot->role, 'joined_at' => $u->pivot->created_at]),
+            'invitations' => $workspace->isManagedBy($request->user())
                 ? $workspace->invitations()->where('expires_at', '>', now())->latest()->get()
-                    ->map(fn (Invitation $i) => [...$i->only('id', 'email', 'role'), 'url' => route('invite', $i->token)])
+                    ->map(fn (Invitation $i) => [...$i->only('id', 'email', 'role', 'expires_at'), 'url' => route('invite', $i->token)])
                 : [],
+        ]);
+    }
+
+    public function settings(Workspace $workspace)
+    {
+        return Inertia::render('WorkspaceSettings', [
+            'labels' => $workspace->labels()->get(['id', 'name', 'color']),
+            'mcpEnabled' => $workspace->mcp_enabled,
         ]);
     }
 

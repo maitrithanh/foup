@@ -53,10 +53,17 @@ class FolderController extends Controller
     public function destroy(Workspace $workspace, Folder $folder)
     {
         Gate::authorize('manage', $workspace);
-        $folder->delete();
-        IconUpload::delete($folder->icon);
-        Inertia::flash('message', 'Đã xoá thư mục');
+        $count = DB::transaction(function () use ($folder) {
+            // Dự án vào thùng rác; khôi phục thì nằm ngoài, vì thư mục không còn.
+            $count = $folder->projects()->delete();
+            $folder->delete();
 
-        return back();
+            return $count;
+        });
+        IconUpload::delete($folder->icon);
+        Inertia::flash('message', $count ? "Đã xoá thư mục và chuyển {$count} dự án vào thùng rác" : 'Đã xoá thư mục');
+
+        // Trang đang mở có thể thuộc một dự án vừa xoá.
+        return $count ? redirect()->route('workspace', $workspace) : back();
     }
 }

@@ -4,16 +4,10 @@ import Avatar from '../Components/Avatar.vue';
 import Brand from '../Components/Brand.vue';
 import ConfirmDialog from '../Components/ConfirmDialog.vue';
 import WorkspaceIcon from '../Components/WorkspaceIcon.vue';
-import { ask, day, WORKSPACE_ROLE } from '../lib';
+import { ask, day, ROLE_CAN, WORKSPACE_ROLE } from '../lib';
 
 const props = defineProps({ invite: Object, user: Object });
 
-const CAN = {
-    owner: 'Toàn quyền với workspace.',
-    admin: 'Quản lý người, dự án và cài đặt.',
-    member: 'Tạo và làm việc trong các dự án.',
-    guest: 'Xem và bình luận trong dự án được thêm vào.',
-};
 const withEmail = (path) => `${path}?email=${encodeURIComponent(props.invite.email)}`;
 const decline = async () =>
     (await ask(`Từ chối vào ${props.invite.workspace.name}?`, 'Muốn tham gia sau này, bạn cần được mời lại.', 'Từ chối')) && router.delete(`/invites/${props.invite.token}`);
@@ -36,7 +30,7 @@ const decline = async () =>
                 <dl class="mt-6 grid gap-3 border-y py-4">
                     <div class="flex gap-4">
                         <dt class="text-muted-foreground w-24 shrink-0">Vai trò</dt>
-                        <dd><span class="font-medium">{{ WORKSPACE_ROLE[invite.role] }}</span><span class="text-muted-foreground block">{{ CAN[invite.role] }}</span></dd>
+                        <dd><span class="font-medium">{{ WORKSPACE_ROLE[invite.role] }}</span><span class="text-muted-foreground block">{{ ROLE_CAN[invite.role] }}</span></dd>
                     </div>
                     <div class="flex gap-4"><dt class="text-muted-foreground w-24 shrink-0">Đang có</dt><dd>{{ invite.members }} người</dd></div>
                     <div class="flex gap-4"><dt class="text-muted-foreground w-24 shrink-0">Dành cho</dt><dd class="min-w-0 break-all">{{ invite.email }}</dd></div>

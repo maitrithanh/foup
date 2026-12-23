@@ -4,7 +4,7 @@ import { computed } from 'vue';
 import Brand from '../Components/Brand.vue';
 import Field from '../Components/Field.vue';
 
-const props = defineProps({ mode: String, errors: Object });
+const props = defineProps({ mode: String, inviteOnly: Boolean, errors: Object });
 const isLogin = computed(() => props.mode === 'login');
 const form = useForm({ name: '', email: new URLSearchParams(location.search).get('email') ?? '', password: '', remember: true });
 </script>
@@ -18,6 +18,7 @@ const form = useForm({ name: '', email: new URLSearchParams(location.search).get
                 <form class="grid gap-4" @submit.prevent="form.post(isLogin ? '/login' : '/register', { onError: () => form.reset('password') })">
                     <h1 class="mb-1 text-3xl">{{ isLogin ? 'Đăng nhập' : 'Tạo tài khoản' }}</h1>
                     <p v-if="errors?.session" role="alert" class="text-destructive">{{ errors.session }}</p>
+                    <p v-if="inviteOnly" class="text-muted-foreground">Máy chủ này chỉ nhận người được mời. Hãy dùng đúng email đã nhận lời mời.</p>
                     <Field v-if="!isLogin" v-model="form.name" label="Tên" placeholder="Nguyễn Văn A" required maxlength="255" autocomplete="name" :error="form.errors.name" />
                     <Field v-model="form.email" label="Email" placeholder="ban@congty.vn" type="email" required autocomplete="email" :error="form.errors.email" />
                     <Field v-model="form.password" label="Mật khẩu" :placeholder="isLogin ? 'Nhập mật khẩu' : 'Tạo mật khẩu'" type="password" required :autocomplete="isLogin ? 'current-password' : 'new-password'" :hint="isLogin ? '' : 'Ít nhất 8 ký tự.'" :error="form.errors.password" />

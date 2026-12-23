@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Models\Workspace;
 use App\Support\RichText;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -47,7 +48,7 @@ class ProjectController extends Controller
             // ponytail: tải mọi việc của dự án một lần, phân trang khi dự án vượt vài nghìn việc.
             'tasks' => fn () => $project->tasks()->with(['assignees:id,name,avatar', 'labels:id,name,color', 'parent:id,title'])
                 ->orderBy('position')->orderBy('id')
-                ->get(['id', 'parent_id', 'number', 'title', 'status', 'priority', 'due_date', 'repeat', 'position']),
+                ->get(['id', 'parent_id', 'number', 'title', 'status', 'priority', 'due_date', 'repeat', 'position', DB::raw("coalesce(description, '') <> '' as has_description")]),
             'assignable' => fn () => $project->assignableUsers(),
             'viewers' => fn () => $project->viewers(),
             'labels' => fn () => $workspace->labels()->get(['id', 'name', 'color']),

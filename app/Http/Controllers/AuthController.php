@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Invitation;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -30,17 +31,42 @@ class AuthController extends Controller
 
     public function register(Request $request)
     {
-        $user = User::create($request->validate([
+        $data = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|max:255|unique:users',
             'password' => ['required', 'string', Password::min(8)],
-        ]));
+        ]);
+        // Tắt đăng ký tự do thì chỉ người đầu tiên và người đang được mời tạo được tài khoản.
+        if (! config('app.registration') && User::exists()
+            && ! Invitation::where('email', $data['email'])->whereHas('workspace')->where('expires_at', '>', now())->exists()) {
+            throw ValidationException::withMessages(['email' => 'Máy chủ này chỉ nhận người được mời. Hãy nhờ quản trị workspace mời đúng email này.']);
+        }
+        $user = User::create($data);
         Auth::login($user);
         $request->session()->regenerate();
         defer(fn () => $user->sendEmailVerificationNotification());
         Inertia::flash('message', 'Đã tạo tài khoản');
 
         return redirect()->intended('/');
+    }
+
+    public function destroyAccount(Request $request)
+    {
+        $user = $request->user();
+        $request->validate(['password' => ['required', 'current_password']]);
+        // Kể cả workspace đang ở thùng rác: không ai khác khôi phục được nó.
+        $owned = $user->workspaces()->withTrashed()->wherePivot('role', 'owner')->pluck('name');
+        if ($owned->isNotEmpty()) {
+            throw ValidationException::withMessages(['password' => "Bạn còn sở hữu {$owned->join(', ')}. Hãy chuyển quyền sở hữu hoặc xoá hẳn trước."]);
+        }
+        Auth::logout();
+        $user->tokens()->delete();
+        $user->delete();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+        Inertia::flash('message', 'Đã xoá tài khoản');
+
+        return redirect('/login');
     }
 
     public function logout(Request $request)

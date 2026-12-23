@@ -49,6 +49,12 @@ class User extends Authenticatable implements MustVerifyEmail
             ->filter->isFor($this)->values();
     }
 
+    /** Workspace vừa mở nếu vẫn còn là thành viên, không thì workspace đầu tiên. */
+    public function lastWorkspace(?int $id): ?Workspace
+    {
+        return $this->workspaces()->orderByRaw('workspaces.id = ? desc', [$id ?? 0])->orderBy('name')->first();
+    }
+
     public function workspaces(): BelongsToMany
     {
         return $this->belongsToMany(Workspace::class)->withPivot('role')->withTimestamps();

@@ -54,6 +54,9 @@ return [
 
     'url' => env('APP_URL', 'http://localhost'),
 
+    // false: chỉ người được mời mới tạo được tài khoản.
+    'registration' => (bool) env('REGISTRATION_ENABLED', true),
+
     /*
     |--------------------------------------------------------------------------
     | Application Timezone

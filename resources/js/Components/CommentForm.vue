@@ -60,7 +60,7 @@ const key = (e) => {
         <ul v-if="matches.length" id="mentions" role="listbox" aria-label="Nhắc tên" class="menu absolute inset-x-4 bottom-full mb-1">
             <li v-for="(u, i) in matches" :id="`mention-${i}`" :key="u.id" role="option" :aria-selected="i === active" class="menu-item" :class="i === active && 'bg-muted'" @mousedown.prevent="pick(u)" @mousemove="active = i"><Avatar :user="u" /><span class="truncate">{{ u.name }}</span></li>
         </ul>
-        <div class="bg-background focus-within:border-ring focus-within:ring-ring/30 rounded-xl border shadow-xs focus-within:ring-3">
+        <div class="bg-background focus-within:border-ring focus-within:ring-ring/30 rounded-xl border focus-within:ring-3">
             <textarea
                 ref="input" v-model="form.body" aria-label="Bình luận" placeholder="Viết bình luận, gõ @ để nhắc tên" maxlength="5000" rows="1"
                 :aria-expanded="matches.length > 0" aria-autocomplete="list" aria-controls="mentions" :aria-activedescendant="matches.length ? `mention-${active}` : null"

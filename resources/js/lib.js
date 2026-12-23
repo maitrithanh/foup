@@ -2,14 +2,14 @@ import { Circle, CircleCheck, CircleDashed, CircleDot, CircleX } from '@lucide/v
 import { ref, shallowRef } from 'vue';
 import { Flag, FlagEmpty } from './priorityIcons';
 
-const options = (map) => Object.entries(map).map(([value, [label, icon, color, tint]]) => ({ value, label, icon, color, tint }));
+const options = (map) => Object.entries(map).map(([value, [label, icon, color, solid]]) => ({ value, label, icon, color, solid }));
 
 export const STATUSES = options({
-    backlog: ['Chờ xếp lịch', CircleDashed, 'text-violet', 'bg-violet/10'],
-    todo: ['Cần làm', Circle, 'text-info', 'bg-info/10'],
-    in_progress: ['Đang làm', CircleDot, 'text-warning', 'bg-warning/10'],
-    done: ['Xong', CircleCheck, 'text-success', 'bg-success/10'],
-    cancelled: ['Đã huỷ', CircleX, 'text-muted-foreground', 'bg-muted-foreground/10'],
+    backlog: ['Chờ xếp lịch', CircleDashed, 'text-violet', 'bg-violet'],
+    todo: ['Cần làm', Circle, 'text-info', 'bg-info'],
+    in_progress: ['Đang làm', CircleDot, 'text-warning', 'bg-warning'],
+    done: ['Xong', CircleCheck, 'text-success', 'bg-success'],
+    cancelled: ['Đã huỷ', CircleX, 'text-muted-foreground', 'bg-muted-foreground'],
 });
 export const PRIORITIES = options({
     urgent: ['Khẩn cấp', Flag, 'text-destructive'],
@@ -22,6 +22,12 @@ export const find = (list, value) => list.find((o) => o.value === value);
 export const userOption = (u) => ({ value: u.id, label: u.name, user: u });
 
 export const WORKSPACE_ROLE = { owner: 'Chủ sở hữu', admin: 'Quản trị', member: 'Thành viên', guest: 'Khách' };
+export const ROLE_CAN = {
+    owner: 'Toàn quyền với workspace, kể cả xoá và chuyển quyền sở hữu.',
+    admin: 'Quản lý người, mọi dự án và cài đặt.',
+    member: 'Tạo và làm việc trong dự án chung, cùng dự án riêng tư được thêm vào.',
+    guest: 'Xem và bình luận trong dự án được thêm vào.',
+};
 export const PROJECT_ROLE = { admin: 'Quản lý', member: 'Thành viên', viewer: 'Người xem' };
 export const roleOptions = (map, keys = Object.keys(map)) => keys.map((value) => ({ value, label: map[value] }));
 

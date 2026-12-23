@@ -15,32 +15,35 @@ const toggleAdmin = async (u) =>
     (u.is_admin || (await ask(`Cấp quyền quản trị hệ thống cho ${u.name}?`, 'Người này sẽ khoá được tài khoản và cấp quyền cho người khác.', 'Cấp quyền'))) && patch(u, { is_admin: !u.is_admin });
 const toggleLock = async (u) =>
     (u.locked || (await ask(`Khoá ${u.name}?`, 'Người này bị đăng xuất và không đăng nhập lại được cho tới khi mở khoá.', 'Khoá tài khoản'))) && patch(u, { locked: !u.locked });
+const userCols = 'md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_7rem_12rem]';
+const wsCols = 'md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_7rem_12rem]';
 </script>
 
 <template>
     <Head title="Quản trị hệ thống" />
     <header class="page-header"><h1 class="text-base">Quản trị hệ thống</h1></header>
-    <div class="grid grid-cols-1 gap-6 px-4 py-6 md:px-6">
-        <section class="card">
-            <div class="flex flex-wrap items-center justify-between gap-3 border-b p-4 pl-5">
+    <div class="grid grid-cols-1 gap-8 px-4 py-5 md:px-6">
+        <section>
+            <div class="mb-2 flex flex-wrap items-center justify-between gap-3">
                 <h2>Tài khoản <span class="text-muted-foreground font-normal tabular-nums">{{ accounts.total }}</span></h2>
                 <form role="search" class="relative w-full sm:w-64" @submit.prevent="router.get('/admin', { q: search }, { preserveState: true })">
                     <Search class="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" aria-hidden="true" />
                     <input v-model="search" type="search" aria-label="Tìm theo tên hoặc email" placeholder="Tên hoặc email, Enter để tìm" class="field pl-8.5" />
                 </form>
             </div>
-            <ul class="divide-y">
-                <li v-for="u in accounts.data" :key="u.id" class="flex min-h-16 flex-wrap items-center gap-x-3 gap-y-1 px-5 py-2.5">
-                    <Avatar :user="u" class="size-8! text-sm!" />
-                    <span class="min-w-40 flex-1">
+            <div class="list-head" :class="userCols" aria-hidden="true"><span>Tên</span><span>Email</span><span>Workspace</span><span /></div>
+            <ul>
+                <li v-for="u in accounts.data" :key="u.id" class="list-row" :class="userCols">
+                    <span class="flex min-w-0 items-center gap-3 max-md:flex-1"><Avatar :user="u" class="size-7!" /><span class="min-w-0">
                         <span class="flex flex-wrap items-center gap-2 font-medium">{{ u.name }}
                             <span v-if="u.is_admin" class="badge">Quản trị hệ thống</span>
                             <span v-if="u.locked" class="badge border-destructive/40 text-destructive">Đã khoá</span>
                         </span>
-                        <span class="text-muted-foreground block break-all">{{ u.email }}</span>
-                    </span>
-                    <span class="text-muted-foreground tabular-nums">{{ u.workspaces_count }} workspace</span>
-                    <span class="flex w-44 justify-end gap-1">
+                        <span class="text-muted-foreground block truncate text-xs md:hidden">{{ u.email }}</span>
+                    </span></span>
+                    <span class="text-muted-foreground truncate max-md:hidden">{{ u.email }}</span>
+                    <span class="text-muted-foreground tabular-nums max-md:hidden">{{ u.workspaces_count }}</span>
+                    <span class="flex justify-end gap-1">
                         <span v-if="u.id === me" class="text-muted-foreground px-2.5">Bạn</span>
                         <template v-else>
                             <button class="btn btn-ghost btn-sm" @click="toggleAdmin(u)">{{ u.is_admin ? 'Gỡ quyền' : 'Cấp quyền' }}</button>
@@ -53,14 +56,15 @@ const toggleLock = async (u) =>
             <Pager :page="accounts" label="Trang tài khoản" />
         </section>
 
-        <section class="card">
-            <h2 class="border-b p-5">Workspace <span class="text-muted-foreground font-normal tabular-nums">{{ allWorkspaces.total }}</span></h2>
-            <ul class="divide-y">
-                <li v-for="w in allWorkspaces.data" :key="w.id" class="flex min-h-12 flex-wrap items-center gap-x-4 px-5 py-2.5">
-                    <WorkspaceIcon :workspace="w" />
-                    <span class="min-w-40 flex-1 font-medium break-words">{{ w.name }}</span>
-                    <span class="text-muted-foreground">{{ w.owner }}</span>
-                    <span class="text-muted-foreground tabular-nums">{{ w.members_count }} người, {{ w.projects_count }} dự án</span>
+        <section>
+            <h2 class="mb-2">Workspace <span class="text-muted-foreground font-normal tabular-nums">{{ allWorkspaces.total }}</span></h2>
+            <div class="list-head" :class="wsCols" aria-hidden="true"><span>Tên</span><span>Chủ sở hữu</span><span>Thành viên</span><span>Dự án</span></div>
+            <ul>
+                <li v-for="w in allWorkspaces.data" :key="w.id" class="list-row" :class="wsCols">
+                    <span class="flex min-w-0 items-center gap-3 max-md:flex-1"><WorkspaceIcon :workspace="w" /><span class="truncate font-medium">{{ w.name }}</span></span>
+                    <span class="text-muted-foreground truncate">{{ w.owner }}</span>
+                    <span class="text-muted-foreground tabular-nums max-md:hidden">{{ w.members_count }}</span>
+                    <span class="text-muted-foreground tabular-nums max-md:hidden">{{ w.projects_count }}</span>
                 </li>
             </ul>
             <Pager :page="allWorkspaces" label="Trang workspace" />

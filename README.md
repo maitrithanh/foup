@@ -1,5 +1,7 @@
 <div align="center">
 
+**Tiếng Việt** · [English](README.en.md)
+
 <img src="public/brand/foup-liquid.webp" width="88" alt="Logo FoUp">
 
 # FoUp
@@ -71,7 +73,7 @@ cd foup
 docker compose up -d --build
 ```
 
-Mở <http://localhost:8000> và tạo tài khoản. Bản này có sẵn MySQL, lịch chạy nền và tự cập nhật bảng khi khởi động. Các giá trị đổi được, như `DOCKER_APP_URL`, `DOCKER_DB_PASSWORD` và `MAIL_`, nằm trong [compose.yaml](compose.yaml). Cập nhật bằng `git pull` rồi chạy lại lệnh cuối.
+Mở <http://localhost:8000> và tạo tài khoản. Bản này có sẵn MySQL, lịch chạy nền và tự cập nhật bảng khi khởi động. Các giá trị đổi được, như `DOCKER_APP_URL`, `DOCKER_DB_PASSWORD`, `REGISTRATION_ENABLED` và `MAIL_`, nằm trong [compose.yaml](compose.yaml). Cập nhật bằng `git pull` rồi chạy lại lệnh cuối.
 
 ### Không dùng Docker
 
@@ -116,11 +118,20 @@ npm run build
 ### Trước khi chạy thật
 
 - Đặt `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL` đúng tên miền và dùng HTTPS.
+- Chỉ dùng nội bộ thì đặt `REGISTRATION_ENABLED=false`: sau người đầu tiên, chỉ người được mời mới tạo được tài khoản.
+- Đứng sau reverse proxy (nginx, Caddy, Traefik) thì đặt `TRUSTED_PROXIES` là địa chỉ của proxy, để FoUp nhận đúng HTTPS và IP người dùng. Chỉ dùng `*` khi không ai tới được FoUp mà không qua proxy.
+- Chạy `php artisan optimize` sau mỗi lần cập nhật. Địa chỉ `/up` trả 200 khi app chạy, dùng để giám sát.
 - Cấp quyền quản trị hệ thống: `php artisan user:admin email@congty.vn`.
 - Điền các dòng `MAIL_` trong `.env` (Gmail, Resend hay SMTP bất kỳ) để gửi được lời mời, thư xác minh và liên kết đặt lại mật khẩu. Liên kết trong thư lấy theo `APP_URL`. Chưa cài email thì lấy liên kết đặt lại mật khẩu bằng `php artisan user:reset-link email@congty.vn`.
 - Để `php artisan schedule:work` chạy, hoặc thêm cron `* * * * * php artisan schedule:run`: phần này dọn thùng rác mỗi ngày và đồng bộ ClickUp mỗi giờ.
 - Tệp đính kèm tối đa 20 MB, nhưng PHP mặc định chỉ nhận 2 MB. Chép hai dòng đầu của [docker/php.ini](docker/php.ini) vào `php.ini` của bạn.
 - Sao lưu cả database lẫn thư mục `storage/app`, và giữ kỹ `APP_KEY`: mã ClickUp được mã hoá bằng khoá này.
+
+```sh
+# Docker: hai lệnh này ra một bản sao lưu đủ để khôi phục
+docker compose exec -T db sh -c 'mysqldump --single-transaction --no-tablespaces -ufoup -p"$MYSQL_PASSWORD" foup' > foup.sql
+docker compose exec -T app tar -czf - -C /app storage/app > foup-storage.tar.gz
+```
 
 ## Phân quyền
 
@@ -137,7 +148,7 @@ Quản trị hệ thống (`/admin`) khoá tài khoản và cấp quyền, nhưn
 
 ## Kết nối AI (MCP)
 
-1. Chủ sở hữu hoặc quản trị bật **Kết nối AI (MCP)** trong **Thành viên và cài đặt**. Mục này mặc định tắt.
+1. Chủ sở hữu hoặc quản trị bật **Kết nối AI (MCP)** trong **Thành viên và cài đặt → Cài đặt chung**. Mục này mặc định tắt.
 2. Mỗi người mở menu tài khoản, chọn **Kết nối AI**, tạo mã truy cập rồi chép đoạn cấu hình có sẵn.
 
 Ví dụ với Claude Code:
@@ -151,7 +162,7 @@ Mã có thể đặt chỉ đọc và có thời hạn. Thu hồi mã, khoá tà
 
 ## Đồng bộ ClickUp
 
-Mở **Thành viên và cài đặt → Đồng bộ ClickUp**, dán mã API cá nhân (`pk_…`), chọn danh sách rồi bấm đồng bộ. FoUp chỉ đọc từ ClickUp, không ghi ngược lại.
+Mở **Thành viên và cài đặt → ClickUp**, dán mã API cá nhân (`pk_…`), chọn danh sách rồi bấm đồng bộ. FoUp chỉ đọc từ ClickUp, không ghi ngược lại.
 
 <details>
 <summary>Những gì được nhập và cách xử lý khi chạy lại</summary>
@@ -188,7 +199,9 @@ vendor/bin/pint                                                   # định dạ
 
 ## Đóng góp
 
-Mọi đóng góp đều được hoan nghênh. Với thay đổi lớn, hãy mở [issue](https://github.com/maitrithanh/foup/issues) để trao đổi trước. Khi gửi pull request, hãy chạy `php artisan test` và `vendor/bin/pint`, và thêm test nếu bạn sửa phần phân quyền.
+Mọi đóng góp đều được hoan nghênh. Xem [CONTRIBUTING.md](CONTRIBUTING.md) để biết cách chạy trên máy và quy ước của dự án. Thay đổi giữa các bản nằm trong [CHANGELOG.md](CHANGELOG.md).
+
+Tìm thấy lỗ hổng bảo mật? Hãy báo riêng theo [SECURITY.md](SECURITY.md), đừng mở issue công khai.
 
 ## Giấy phép
 

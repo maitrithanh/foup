@@ -1,9 +1,11 @@
 <script setup>
-import { Deferred, Head, Link, router, useForm, usePage, usePoll } from '@inertiajs/vue3';
-import { ChevronRight, CircleCheck, LoaderCircle, RefreshCw, TriangleAlert } from '@lucide/vue';
+import { Deferred, Link, router, useForm, usePage, usePoll } from '@inertiajs/vue3';
+import { CircleCheck, LoaderCircle, RefreshCw, TriangleAlert } from '@lucide/vue';
 import { computed, reactive, ref, watch } from 'vue';
 import Field from '../Components/Field.vue';
 import Picker from '../Components/Picker.vue';
+import SettingSection from '../Components/SettingSection.vue';
+import SettingsTabs from '../Components/SettingsTabs.vue';
 import SwitchField from '../Components/SwitchField.vue';
 import { ask, toast } from '../lib';
 
@@ -40,41 +42,42 @@ const time = (v) => new Date(v).toLocaleString('vi', { day: 'numeric', month: 'n
 </script>
 
 <template>
-    <Head title="Đồng bộ ClickUp" />
-    <header class="page-header gap-1.5">
-        <Link :href="`${base}/settings`" class="text-muted-foreground hover:text-foreground truncate text-base">Cài đặt</Link>
-        <ChevronRight class="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
-        <h1 class="shrink-0 text-base">Đồng bộ ClickUp</h1>
-    </header>
+    <SettingsTabs />
 
-    <div v-if="!connection?.connected" class="page-grid">
-        <section class="card p-5">
-            <h2>Kết nối ClickUp</h2>
-            <form class="mt-4 grid gap-4" @submit.prevent="connect">
+    <div v-if="!connection?.connected" class="px-4 md:px-6">
+        <SettingSection title="Kết nối ClickUp" hint="Đưa việc, bình luận và người làm từ ClickUp sang đây.">
+            <form class="grid gap-4" @submit.prevent="connect">
                 <Field v-model="token.token" label="Mã API" type="password" placeholder="pk_..." required autocomplete="off" hint="Mã được mã hoá khi lưu. FoUp chỉ đọc, không sửa gì bên ClickUp." :error="token.errors.token" />
                 <button class="btn btn-primary justify-self-start" :disabled="token.processing"><LoaderCircle v-if="token.processing" class="animate-spin" />Kết nối</button>
             </form>
-        </section>
-        <section class="card p-5">
-            <h2>Lấy mã API ở đâu</h2>
-            <ol class="text-muted-foreground mt-3 grid list-decimal gap-1.5 pl-5">
+        </SettingSection>
+        <SettingSection title="Lấy mã API ở đâu" hint="Mỗi người có một mã riêng trong ClickUp.">
+            <ol class="text-muted-foreground grid list-decimal gap-1.5 pl-5">
                 <li>Trong ClickUp, bấm ảnh đại diện rồi chọn <b class="text-foreground font-medium">Settings</b>.</li>
                 <li>Mở mục <b class="text-foreground font-medium">ClickUp API</b> hoặc <b class="text-foreground font-medium">Apps</b>, tìm phần API Token.</li>
                 <li>Bấm <b class="text-foreground font-medium">Generate</b> rồi sao chép mã bắt đầu bằng pk_.</li>
             </ol>
-            <p v-if="imported.length" class="mt-4">Lần kết nối trước đã nhập {{ imported.length }} danh sách. Kết nối lại sẽ làm tiếp, không tạo trùng.</p>
-        </section>
+            <p v-if="imported.length">Lần kết nối trước đã nhập {{ imported.length }} danh sách. Kết nối lại sẽ làm tiếp, không tạo trùng.</p>
+        </SettingSection>
     </div>
 
-    <div v-else class="page-grid">
-        <section class="card min-w-0">
-            <div class="flex flex-wrap items-center gap-3 border-b p-5">
-                <div class="mr-auto">
-                    <h2>Chọn danh sách để đồng bộ</h2>
-                    <p class="text-muted-foreground mt-1">Mỗi danh sách ClickUp thành một dự án, thư mục giữ nguyên.</p>
-                </div>
-                <Picker v-if="connection.teams.length > 1" class="max-w-52" label="Workspace ClickUp" :disabled="running" :options="connection.teams.map((t) => ({ value: t.id, label: t.name }))" :model-value="connection.team_id" @update:model-value="router.patch(url, { team_id: $event }, { preserveScroll: true })" />
+    <div v-else class="px-4 md:px-6">
+        <SettingSection :title="running ? 'Đang đồng bộ' : connection.failed ? 'Lần đồng bộ gần nhất chưa xong' : connection.synced_at ? 'Đã đồng bộ' : 'Đã kết nối'" :hint="`Kết nối bởi ${connection.by ?? 'tài khoản đã xoá'}`">
+            <div class="flex items-center gap-3">
+                <component :is="running ? LoaderCircle : connection.failed ? TriangleAlert : CircleCheck" class="size-5 shrink-0" :class="running ? 'text-primary animate-spin' : connection.failed ? 'text-destructive' : 'text-success'" aria-hidden="true" />
+                <p role="status" class="min-w-0 flex-1 break-words">
+                    <template v-if="running">{{ connection.message }}. Bạn có thể rời trang này.</template>
+                    <template v-else-if="connection.failed">{{ connection.message }}</template>
+                    <template v-else-if="connection.synced_at">Lần cuối {{ time(connection.synced_at) }}</template>
+                    <template v-else>Chọn danh sách rồi bấm đồng bộ.</template>
+                </p>
+                <button class="btn btn-danger btn-sm" @click="disconnect">Ngắt kết nối</button>
             </div>
+        </SettingSection>
+
+        <SettingSection title="Danh sách đồng bộ" hint="Mỗi danh sách ClickUp thành một dự án, thư mục giữ nguyên.">
+            <Picker v-if="connection.teams.length > 1" class="max-w-52" label="Workspace ClickUp" :disabled="running" :options="connection.teams.map((t) => ({ value: t.id, label: t.name }))" :model-value="connection.team_id" @update:model-value="router.patch(url, { team_id: $event }, { preserveScroll: true })" />
+            <div class="rounded-lg border">
             <Deferred data="lists">
                 <template #fallback><p class="text-muted-foreground flex items-center gap-2 p-5"><LoaderCircle class="size-4 animate-spin" />Đang tải danh sách từ ClickUp</p></template>
                 <p v-if="lists?.error" role="alert" class="text-destructive p-5">{{ lists.error }}</p>
@@ -97,51 +100,28 @@ const time = (v) => new Date(v).toLocaleString('vi', { day: 'numeric', month: 'n
                     </div>
                 </template>
             </Deferred>
-        </section>
+            </div>
+        </SettingSection>
 
-        <div class="grid min-w-0 content-start gap-6">
-            <section class="card p-5">
-                <div class="flex items-start gap-3">
-                    <component :is="running ? LoaderCircle : connection.failed ? TriangleAlert : CircleCheck" class="mt-0.5 size-5 shrink-0" :class="running ? 'text-primary animate-spin' : connection.failed ? 'text-destructive' : 'text-success'" aria-hidden="true" />
-                    <div class="min-w-0 flex-1" role="status">
-                        <h2>{{ running ? 'Đang đồng bộ' : connection.failed ? 'Lần đồng bộ gần nhất chưa xong' : connection.synced_at ? 'Đã đồng bộ' : 'Đã kết nối' }}</h2>
-                        <p class="text-muted-foreground mt-1 break-words">
-                            <template v-if="running">{{ connection.message }}. Bạn có thể rời trang này.</template>
-                            <template v-else-if="connection.failed">{{ connection.message }}</template>
-                            <template v-else-if="connection.synced_at">Lần cuối {{ time(connection.synced_at) }}</template>
-                            <template v-else>Chọn danh sách rồi bấm đồng bộ.</template>
-                        </p>
-                    </div>
-                </div>
-                <div class="mt-4 flex items-center justify-between gap-3 border-t pt-4">
-                    <span class="text-muted-foreground">Kết nối bởi {{ connection.by ?? 'tài khoản đã xoá' }}</span>
-                    <button class="btn btn-danger btn-sm" @click="disconnect">Ngắt kết nối</button>
-                </div>
-            </section>
-
-            <section v-if="imported.length" class="card">
-                <h2 class="border-b p-5">Đã nhập</h2>
-                <ul class="divide-y">
-                    <li v-for="l in imported" :key="l.clickup_id" class="flex min-h-11 items-center gap-3 px-5 py-2">
+            <SettingSection v-if="imported.length" title="Đã nhập" hint="Dự án tạo từ danh sách ClickUp.">
+                <ul class="divide-y rounded-lg border">
+                    <li v-for="l in imported" :key="l.clickup_id" class="flex min-h-11 items-center gap-3 px-3 py-2">
                         <Link v-if="l.project" :href="`${base}/p/${l.project.key}`" class="min-w-0 flex-1 truncate font-medium hover:underline">{{ l.project.name }}</Link>
                         <span v-else class="text-muted-foreground min-w-0 flex-1 truncate">{{ l.name }}{{ l.deleted ? ' (dự án đã xoá)' : '' }}</span>
                         <span v-if="!l.enabled" class="badge">Ngừng đồng bộ</span>
                         <span class="text-muted-foreground tabular-nums">{{ l.tasks_count }} việc</span>
                     </li>
                 </ul>
-            </section>
+            </SettingSection>
 
-            <section v-if="unmatched.length" class="card p-5">
-                <h2>Người chưa có trong FoUp</h2>
-                <p class="text-muted-foreground mt-1">Mời họ bằng đúng email này, lần đồng bộ sau việc sẽ tự được giao.</p>
-                <ul class="mt-3 grid gap-2">
-                    <li v-for="p in unmatched" :key="p.email || p.name" class="flex items-center gap-3">
+            <SettingSection v-if="unmatched.length" title="Người chưa có trong FoUp" hint="Mời họ bằng đúng email này, lần đồng bộ sau việc sẽ tự được giao.">
+                <ul class="divide-y rounded-lg border">
+                    <li v-for="p in unmatched" :key="p.email || p.name" class="flex items-center gap-3 px-3 py-2">
                         <span class="min-w-0 flex-1"><span class="block truncate font-medium">{{ p.name }}</span><span class="text-muted-foreground block truncate text-xs">{{ p.email }}</span></span>
                         <span class="text-muted-foreground tabular-nums">{{ p.count }} việc</span>
                     </li>
                 </ul>
-                <Link :href="`${base}/settings`" class="btn btn-outline btn-sm mt-4">Mời thành viên</Link>
-            </section>
-        </div>
+                <Link :href="`${base}/settings`" class="btn btn-outline btn-sm justify-self-start">Mời thành viên</Link>
+            </SettingSection>
     </div>
 </template>

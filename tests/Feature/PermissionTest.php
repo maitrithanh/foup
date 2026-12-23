@@ -261,7 +261,7 @@ class PermissionTest extends TestCase
         Storage::disk('public')->assertMissing($path);
     }
 
-    public function test_folders_group_projects_without_leaking_or_deleting_them(): void
+    public function test_folders_do_not_leak_and_deleting_one_trashes_its_projects(): void
     {
         $other = Workspace::create(['name' => 'Other', 'slug' => 'other']);
         $foreign = $other->projects()->create(['name' => 'X', 'key' => 'XX']);
@@ -279,7 +279,12 @@ class PermissionTest extends TestCase
             ->assertInertia(fn (Page $p) => $p->has('workspace.folders', 1)->where('workspace.folders.0.name', 'Chung'));
 
         $this->actingAs($this->u['admin'])->delete("/w/other/folders/{$shared->id}")->assertNotFound();
-        $this->delete("/w/acme/folders/{$shared->id}")->assertRedirect();
+        $this->delete("/w/acme/folders/{$shared->id}")->assertRedirect('/w/acme');
+        $this->assertSoftDeleted($this->open);
+        $this->assertNotSoftDeleted($this->private);
+        // Khôi phục được, và nằm ngoài vì thư mục không còn.
+        $this->post("/w/acme/trash/project/{$this->open->id}")->assertRedirect();
+        $this->assertNotSoftDeleted($this->open);
         $this->assertNull($this->open->fresh()->folder_id);
     }
 

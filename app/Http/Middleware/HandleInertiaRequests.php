@@ -32,12 +32,14 @@ class HandleInertiaRequests extends Middleware
 
     private function workspace(Request $request): ?array
     {
-        $workspace = $request->route('workspace');
         $user = $request->user();
+        // Trang không thuộc workspace nào (tài khoản, kết nối AI, quản trị) giữ nguyên thanh bên của workspace vừa mở.
+        $workspace = $request->route('workspace') ?? $user?->lastWorkspace($request->session()->get('workspace'));
         // Trang lỗi cũng đi qua đây: không chia sẻ gì cho người ngoài workspace.
         if (! $workspace instanceof Workspace || ! $user || ! $workspace->roleOf($user)) {
             return null;
         }
+        $request->session()->put('workspace', $workspace->id);
 
         return [
             'id' => $workspace->id,

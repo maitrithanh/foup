@@ -1,0 +1,31 @@
+name: Báo lỗi / Bug report
+description: Có gì đó chạy sai
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: Chuyện gì xảy ra? / What happened?
+      description: Các bước làm lại lỗi, điều bạn mong đợi và điều thực tế xảy ra. Kèm ảnh chụp nếu có.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Phiên bản / Version
+      description: Kết quả của `git rev-parse --short HEAD`
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: Cách cài / Installation
+      options: [Docker, Không dùng Docker / Without Docker]
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Nhật ký / Logs
+      description: Dòng lỗi trong `storage/logs/laravel.log` hoặc `docker compose logs app`. Hãy xoá email, mật khẩu và mã truy cập trước khi dán.
+      render: text

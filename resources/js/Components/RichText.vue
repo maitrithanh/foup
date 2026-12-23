@@ -166,7 +166,7 @@ const applyLink = () => {
 </script>
 
 <template>
-    <div :class="editable && !plain && 'focus-within:border-ring focus-within:ring-ring/30 rounded-lg border shadow-xs transition-[border-color,box-shadow] focus-within:ring-3'">
+    <div :class="editable && !plain && 'focus-within:border-ring focus-within:ring-ring/30 rounded-lg border transition-[border-color,box-shadow] focus-within:ring-3'">
         <!-- mousedown.prevent: bấm nút không làm mất vùng đang chọn. -->
         <div v-if="editable && editor" role="toolbar" aria-label="Định dạng" class="flex flex-wrap gap-0.5 border-b p-1" :class="plain && 'bg-background sticky top-26 z-[5] -mx-1 mb-4 sm:top-28 lg:top-14'" @mousedown.prevent>
             <button v-for="t in tools" :key="t.label" type="button" class="rt-tool" :class="{ 'is-active': t.active && editor.isActive(...t.active) }" :aria-pressed="t.active ? editor.isActive(...t.active) : null" :aria-label="t.label" :title="t.label" :disabled="source !== null" @click="t.run"><component :is="t.icon" /></button>
