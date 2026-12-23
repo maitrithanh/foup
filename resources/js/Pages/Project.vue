@@ -1,5 +1,5 @@
 <script setup>
-import { Head, Link, router, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, usePage, usePoll } from '@inertiajs/vue3';
 import { computed, defineAsyncComponent, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import { AlignLeft, ChevronRight, Plus, Search } from '@lucide/vue';
 import { DialogContent, DialogPortal, DialogRoot } from 'reka-ui';
@@ -16,7 +16,7 @@ import ProjectHeader from '../Components/ProjectHeader.vue';
 import StatusChip from '../Components/StatusChip.vue';
 import TaskPanel from '../Components/TaskPanel.vue';
 import { view } from '../projectView';
-import { ask, day, find, isClosed, isOverdue, PRIORITIES, repeatLabel, STATUSES, toast, userOption } from '../lib';
+import { ask, day, find, isClosed, isOverdue, PRIORITIES, repeatLabel, STATUSES, toast, userOption, quiet } from '../lib';
 import { tr } from '../i18n';
 
 const RichText = defineAsyncComponent(() => import('../Components/RichText.vue'));
@@ -132,10 +132,18 @@ const off = router.on('before', ({ detail: { visit } }) => {
     }
     if (visit.method === 'get' && !visit.only.length && visit.url.pathname !== base.value) closed.value = null;
 });
+// Thấy thay đổi của người khác mà không cần tải lại. Đang lưu hoặc kéo thả thì bỏ lượt, và lưu thì huỷ lượt đang chạy, để dữ liệu cũ không đè lên.
+// ponytail: mỗi lượt tải lại cả danh sách; hàng trăm người cùng mở thì chuyển sang websocket.
+let writes = 0;
+let poll = null;
+const isWrite = (e) => e.detail.visit.method !== 'get';
+const offWrites = [router.on('start', (e) => isWrite(e) && (writes++, poll?.cancel())), router.on('finish', (e) => isWrite(e) && writes--)];
+usePoll(15_000, { only: ['tasks', 'task', 'labels', 'workspace'], ...quiet, onBefore: () => !writes && !dragging.value, onCancelToken: (token) => (poll = token), onFinish: () => (poll = null) });
 // Tải sẵn trình soạn thảo khi rảnh, để popup đầu tiên hiện đủ ngay.
 onMounted(() => setTimeout(() => import('../Components/RichText.vue'), 300));
 onUnmounted(() => {
     off();
+    offWrites.forEach((f) => f());
     window.removeEventListener('beforeunload', warn);
 });
 

@@ -60,8 +60,8 @@ class SyncClickUp implements ShouldQueue
         try {
             $lists = $connection->lists()->where('enabled', true)->orderBy('id')->get();
             foreach ($lists as $i => $list) {
-                $this->progress(__('Danh sách :done/:count: :name', ['done' => $i + 1, 'count' => $lists->count(), 'name' => $list->name]));
-                $this->syncList($list);
+                $this->progress(1, $i / $lists->count(), __('Danh sách :done/:count: :name', ['done' => $i + 1, 'count' => $lists->count(), 'name' => $list->name]));
+                $this->syncList($list, $i, $lists->count());
             }
             $this->assignPending();
             $this->syncComments();
@@ -74,16 +74,16 @@ class SyncClickUp implements ShouldQueue
         }
     }
 
-    /** Báo tiến độ, và dừng nếu người dùng vừa ngắt kết nối. */
-    private function progress(string $message): void
+    /** Báo tiến độ (phần đã xong của bước, từ 0 đến 1), và dừng nếu người dùng vừa ngắt kết nối. */
+    private function progress(int $step, float $part, string $message): void
     {
         if (! ClickUpConnection::whereKey($this->connectionId)->whereNotNull('token')->exists()) {
             throw new ClickUpException(__('Đã ngắt kết nối.'));
         }
-        $this->clickup->update(['message' => Str::limit($message, 250), 'heartbeat_at' => now()]);
+        $this->clickup->update(['step' => $step, 'percent' => (int) ($part * 100), 'message' => Str::limit($message, 250), 'heartbeat_at' => now()]);
     }
 
-    private function syncList(ClickUpList $list): void
+    private function syncList(ClickUpList $list, int $index, int $count): void
     {
         if (! $list->project()->exists()) {
             if ($list->synced_at || $list->project_id) {
@@ -108,13 +108,13 @@ class SyncClickUp implements ShouldQueue
                 'date_updated_gt' => $list->watermark ?: null,
             ], fn ($v) => $v !== null), self::RETRIES);
             $tasks->push(...$data['tasks'] ?? []);
-            $this->progress(__(':name: đã tải :count việc', ['name' => $list->name, 'count' => $tasks->count()]));
+            $this->progress(1, $index / $count, __(':name: đã tải :count việc', ['name' => $list->name, 'count' => $tasks->count()]));
         } while (! ($data['last_page'] ?? true) && count($data['tasks'] ?? []) && ++$page);
 
         $order = fn (array $t) => [empty($t['parent']) ? 0 : 1, (int) $t['date_created']];
         $sorted = $tasks->unique('id')->sort(fn ($a, $b) => $order($a) <=> $order($b))->values();
         foreach ($sorted as $i => $task) {
-            $i % 25 || $this->progress(__(':name: :done/:count việc', ['name' => $list->name, 'done' => $i, 'count' => $sorted->count()]));
+            $i % 25 || $this->progress(1, ($index + $i / $sorted->count()) / $count, __(':name: :done/:count việc', ['name' => $list->name, 'done' => $i, 'count' => $sorted->count()]));
             $this->importTask($list, $project, $task);
         }
         $list->update(['watermark' => max($list->watermark, (int) $tasks->max(fn ($t) => (int) $t['date_updated'])), 'synced_at' => now()]);
@@ -264,7 +264,7 @@ class SyncClickUp implements ShouldQueue
         $query = $this->clickup->tasks()->where('comments_pending', true)->whereNotNull('task_id');
         $total = $query->count();
         foreach ($query->lazyById(100)->values() as $i => $link) {
-            $i % 5 || $this->progress(__('Bình luận: :done/:count việc', ['done' => $i, 'count' => $total]));
+            $i % 5 || $this->progress(2, $i / $total, __('Bình luận: :done/:count việc', ['done' => $i, 'count' => $total]));
             $new = $this->comments($link->clickup_id)
                 ->filter(fn ($c) => (int) $c['date'] > $link->comments_until && trim($c['comment_text'] ?? '') !== '')
                 ->sortBy(fn ($c) => (int) $c['date'])->values();
@@ -295,7 +295,7 @@ class SyncClickUp implements ShouldQueue
         $query = $this->clickup->tasks()->where('files_pending', true)->whereHas('task.project')->with('task.project.workspace');
         $total = $query->count();
         foreach ($query->lazyById(100)->values() as $i => $link) {
-            $i % 5 || $this->progress(__('Tệp và nhãn: :done/:count việc', ['done' => $i, 'count' => $total]));
+            $i % 5 || $this->progress(3, $i / $total, __('Tệp và nhãn: :done/:count việc', ['done' => $i, 'count' => $total]));
             $data = $this->api->get("task/{$link->clickup_id}", [], self::RETRIES);
             $names = array_map(fn ($tag) => Str::limit((string) ($tag['name'] ?? ''), 37), $data['tags'] ?? []);
             $link->task->labels()->syncWithoutDetaching($link->task->project->labelIds($names));

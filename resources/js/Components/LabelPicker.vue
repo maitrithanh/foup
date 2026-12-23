@@ -9,6 +9,7 @@ import LabelChip from './LabelChip.vue';
 const props = defineProps({ labels: Array, selected: Array, disabled: Boolean });
 const emit = defineEmits(['save']);
 const draft = ref(null);
+let opened = []; // so với lúc mở, để thay đổi của người khác về giữa chừng không bị ghi đè
 const query = ref('');
 const chosen = computed(() => draft.value ?? props.selected);
 const has = (l) => chosen.value.some((c) => c.name === l.name);
@@ -25,9 +26,9 @@ const create = () => {
 const enter = () => (fresh.value ? create() : shown.value.length && toggle(shown.value[0]));
 const change = (open) => {
     query.value = '';
-    if (open) return (draft.value = [...props.selected]);
+    if (open) return (draft.value = opened = [...props.selected]);
     const names = (list) => list.map((l) => l.name).sort().join('\n');
-    if (draft.value && names(draft.value) !== names(props.selected)) emit('save', draft.value);
+    if (draft.value && names(draft.value) !== names(opened)) emit('save', draft.value);
     draft.value = null;
 };
 </script>

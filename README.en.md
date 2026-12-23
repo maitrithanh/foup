@@ -124,7 +124,7 @@ npm run build
 - Run `php artisan optimize` after each update. `/up` returns 200 while the app is running, for monitoring.
 - Make someone a system admin: `php artisan user:admin you@example.com`.
 - Fill in the `MAIL_` lines in `.env` (Gmail, Resend or any SMTP server) to send invitations, verification emails and password reset links. Links in emails use `APP_URL`. Without email, get a reset link with `php artisan user:reset-link you@example.com`.
-- Keep `php artisan schedule:work` running, or add the cron entry `* * * * * php artisan schedule:run`. It empties the trash daily and syncs ClickUp hourly.
+- Keep `php artisan schedule:work` running, or add the cron entry `* * * * * php artisan schedule:run`. It empties the trash daily and syncs ClickUp every 5 minutes.
 - Attachments can be up to 20 MB, but PHP accepts only 2 MB by default. Copy the first two lines of [docker/php.ini](docker/php.ini) into your `php.ini`.
 - Back up both the database and `storage/app`, and keep your `APP_KEY` safe: ClickUp tokens are encrypted with it.
 
@@ -178,7 +178,7 @@ Open **Members and settings â†’ ClickUp**, paste your personal API token (`pk_â€
 
 </details>
 
-To sync every hour, keep `php artisan schedule:work` running.
+To sync every 5 minutes, keep `php artisan schedule:work` running.
 
 ## Development
 

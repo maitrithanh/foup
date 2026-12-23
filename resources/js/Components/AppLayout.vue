@@ -3,7 +3,7 @@ import { Link, router, useForm, usePage, usePoll } from '@inertiajs/vue3';
 import { Check, Menu, X } from '@lucide/vue';
 import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle, DropdownMenuContent, DropdownMenuItem, DropdownMenuPortal, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuRoot, DropdownMenuSeparator, DropdownMenuTrigger } from 'reka-ui';
 import { computed, onUnmounted, ref, watch } from 'vue';
-import { ask, inboxText, toast } from '../lib';
+import { ask, inboxText, quiet, toast } from '../lib';
 import { setTheme, theme, THEMES } from '../theme';
 import Avatar from './Avatar.vue';
 import Brand from './Brand.vue';
@@ -29,7 +29,7 @@ onUnmounted(off);
 watch(() => page.props.errors?.session, (message) => message && toast(message, 'error'), { immediate: true });
 
 // ponytail: hỏi lại mỗi phút là đủ cho hộp thư; cần tức thì thì chuyển sang websocket.
-usePoll(60_000, { only: ['invites', 'inbox'] });
+usePoll(60_000, { only: ['invites', 'inbox'], ...quiet });
 watch(() => page.props.invites, (now, before) => {
     const fresh = now.find((i) => !before.some((b) => b.token === i.token));
     if (fresh) toast(tr('Bạn được mời vào :name', { name: fresh.workspace.name }));

@@ -105,3 +105,6 @@ export const toast = (message, type = 'success', undo) =>
         duration: undo ? 8000 : type === 'error' ? 7000 : 3500,
         action: undo && { label: tr('Hoàn tác'), onClick: () => router.post(undo, {}, { preserveScroll: true, preserveState: true }) },
     });
+
+/** Cho yêu cầu chạy ngầm định kỳ: lỗi mạng hay lỗi máy chủ thì bỏ qua, lượt sau hỏi lại. */
+export const quiet = { onNetworkError: () => false, onHttpException: () => false };

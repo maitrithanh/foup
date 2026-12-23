@@ -23,7 +23,7 @@ class ClickUpController extends Controller
 
         return Inertia::render('ClickUp', [
             'connection' => $connection ? [
-                ...$connection->only('team_id', 'teams', 'synced_at'),
+                ...$connection->only('team_id', 'teams', 'synced_at', 'step', 'percent'),
                 'connected' => $connected,
                 'by' => $connection->user?->name,
                 'running' => $connection->isRunning(),

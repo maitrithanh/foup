@@ -124,7 +124,7 @@ npm run build
 - Chạy `php artisan optimize` sau mỗi lần cập nhật. Địa chỉ `/up` trả 200 khi app chạy, dùng để giám sát.
 - Cấp quyền quản trị hệ thống: `php artisan user:admin email@congty.vn`.
 - Điền các dòng `MAIL_` trong `.env` (Gmail, Resend hay SMTP bất kỳ) để gửi được lời mời, thư xác minh và liên kết đặt lại mật khẩu. Liên kết trong thư lấy theo `APP_URL`. Chưa cài email thì lấy liên kết đặt lại mật khẩu bằng `php artisan user:reset-link email@congty.vn`.
-- Để `php artisan schedule:work` chạy, hoặc thêm cron `* * * * * php artisan schedule:run`: phần này dọn thùng rác mỗi ngày và đồng bộ ClickUp mỗi giờ.
+- Để `php artisan schedule:work` chạy, hoặc thêm cron `* * * * * php artisan schedule:run`: phần này dọn thùng rác mỗi ngày và đồng bộ ClickUp mỗi 5 phút.
 - Tệp đính kèm tối đa 20 MB, nhưng PHP mặc định chỉ nhận 2 MB. Chép hai dòng đầu của [docker/php.ini](docker/php.ini) vào `php.ini` của bạn.
 - Sao lưu cả database lẫn thư mục `storage/app`, và giữ kỹ `APP_KEY`: mã ClickUp được mã hoá bằng khoá này.
 
@@ -178,7 +178,7 @@ Mở **Thành viên và cài đặt → ClickUp**, dán mã API cá nhân (`pk_�
 
 </details>
 
-Muốn tự đồng bộ mỗi giờ, để `php artisan schedule:work` chạy.
+Muốn tự đồng bộ mỗi 5 phút, để `php artisan schedule:work` chạy.
 
 ## Phát triển
 

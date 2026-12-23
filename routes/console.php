@@ -38,5 +38,5 @@ Artisan::command('user:reset-link {email}', function (string $email) {
     $this->line(Mailing::url(route('password.reset', ['token' => Password::createToken($user), 'email' => $user->email], false)));
 })->purpose('In liên kết đặt lại mật khẩu, dùng khi máy chủ chưa gửi được email');
 
-Schedule::command('clickup:sync')->hourly();
+Schedule::command('clickup:sync')->everyFiveMinutes();
 Schedule::command('trash:purge')->daily();

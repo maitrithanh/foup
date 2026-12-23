@@ -12,6 +12,8 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/) và [Semantic Vers
 - Kết nối AI qua MCP và đồng bộ một chiều từ ClickUp.
 - Giao diện, thư và thông báo lỗi bằng tiếng Anh. Mỗi người tự chọn ngôn ngữ; `APP_LOCALE` là mặc định của máy chủ.
 - Nút **Hoàn tác** ngay trên thông báo sau khi xoá việc.
+- Trang dự án tự cập nhật thay đổi của người khác mỗi 15 giây.
+- Thanh tiến độ ba bước khi đồng bộ ClickUp, và tự đồng bộ mỗi 5 phút.
 - Tự xoá tài khoản trong trang Tài khoản.
 - `REGISTRATION_ENABLED=false` để chỉ người được mời tạo được tài khoản.
 - `TRUSTED_PROXIES` để chạy sau reverse proxy có HTTPS.

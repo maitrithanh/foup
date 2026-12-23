@@ -44,7 +44,7 @@ services:
       start_period: 60s
       start_interval: 2s
 
-  # Đồng bộ ClickUp mỗi giờ và dọn thùng rác mỗi ngày.
+  # Đồng bộ ClickUp mỗi 5 phút và dọn thùng rác mỗi ngày.
   scheduler:
     <<: *app
     command: ["php", "artisan", "schedule:work"]

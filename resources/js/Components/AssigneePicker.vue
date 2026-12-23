@@ -12,14 +12,14 @@ const options = computed(() => [...props.users, ...props.assignees.filter((a) =>
 
 // Chọn thoải mái khi menu mở, lưu một lần khi đóng.
 const draft = ref(null);
+let opened = []; // so với lúc mở, để thay đổi của người khác về giữa chừng không bị ghi đè
 const selected = computed(() => draft.value ?? props.assignees.map((u) => u.id));
 const shown = computed(() => options.value.filter((u) => selected.value.includes(u.id)));
 const toggle = (open) => {
-    if (open) return (draft.value = props.assignees.map((u) => u.id));
+    if (open) return (draft.value = opened = props.assignees.map((u) => u.id));
     emit('close');
     if (!draft.value) return;
-    const before = props.assignees.map((u) => u.id);
-    if (draft.value.length !== before.length || draft.value.some((id) => !before.includes(id))) emit('save', draft.value);
+    if (draft.value.length !== opened.length || draft.value.some((id) => !opened.includes(id))) emit('save', draft.value);
     draft.value = null;
 };
 </script>

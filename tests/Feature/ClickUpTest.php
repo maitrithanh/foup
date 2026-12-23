@@ -146,8 +146,16 @@ class ClickUpTest extends TestCase
         $this->actingAs($this->owner);
         $connection = ClickUpConnection::create(['workspace_id' => $this->w->id, 'user_id' => $this->owner->id, 'token' => 'pk_good',
             'teams' => [['id' => '9', 'name' => 'Team']], 'team_id' => '9', 'timezone' => 'Asia/Ho_Chi_Minh']);
+        $seen = [];
+        ClickUpConnection::updated(function ($c) use (&$seen) {
+            $seen[] = $c->step * 1000 + $c->percent;
+        });
         $connection = $this->sync();
         $this->assertSame(['idle', null], [$connection->status, $connection->message]);
+        $sorted = $seen;
+        sort($sorted);
+        $this->assertSame($sorted, $seen, 'tiến độ không bao giờ lùi');
+        $this->assertSame([1, 2, 3], array_values(array_unique(array_map(fn ($n) => intdiv($n, 1000), $seen))));
 
         $project = $this->w->projects()->sole();
         $this->assertSame(['Chiến dịch Tết', 'CDT', 'Marketing'], [$project->name, $project->key, $this->w->folders()->find($project->folder_id)->name]);

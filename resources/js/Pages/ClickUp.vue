@@ -15,6 +15,9 @@ const base = computed(() => `/w/${usePage().props.workspace.slug}`);
 const url = computed(() => `${base.value}/clickup`);
 const running = computed(() => !!props.connection?.running);
 
+const steps = [tr('Công việc'), tr('Bình luận'), tr('Nhãn và tệp')];
+const filled = (i) => (i + 1 < props.connection.step ? 100 : i + 1 === props.connection.step ? props.connection.percent : 0);
+
 const token = useForm({ token: '' });
 const connect = () => token.post(url.value, { preserveScroll: true, onSuccess: () => token.reset() });
 const disconnect = async () =>
@@ -74,6 +77,12 @@ const time = (v) => new Date(v).toLocaleString(lang, { day: 'numeric', month: 'n
                 </p>
                 <button class="btn btn-danger btn-sm" @click="disconnect">{{ $t('Ngắt kết nối') }}</button>
             </div>
+            <ol v-if="running" class="grid grid-cols-3 gap-3 text-xs">
+                <li v-for="(label, i) in steps" :key="label" :aria-current="i + 1 === connection.step ? 'step' : null" :class="i + 1 > connection.step && 'text-muted-foreground'">
+                    <div role="progressbar" :aria-label="label" :aria-valuenow="filled(i)" class="bg-border h-1.5 overflow-hidden rounded-full"><div class="bg-primary h-full rounded-full" :style="{ width: `${filled(i)}%` }" /></div>
+                    <p class="mt-1.5 flex justify-between gap-2 font-medium"><span class="truncate">{{ label }}</span><span class="tabular-nums">{{ filled(i) }}%</span></p>
+                </li>
+            </ol>
         </SettingSection>
 
         <SettingSection :title="$t('Danh sách đồng bộ')" :hint="$t('Mỗi danh sách ClickUp thành một dự án, thư mục giữ nguyên.')">
