@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import 'vue-sonner/style.css' layer(base);
 
 @theme {
     --font-sans: 'Google Sans', ui-sans-serif, system-ui, sans-serif;
@@ -263,20 +264,58 @@
     .menu[data-state='closed'] {
         animation: fade-out 80ms ease-in forwards;
     }
+    /* Thông báo của vue-sonner theo màu của app: không bóng, chuyển động ngắn. Nằm sát góc phải trên. */
+    [data-sonner-toaster][data-sonner-theme] {
+        --normal-bg: var(--color-popover);
+        --normal-border: var(--color-border);
+        --normal-text: var(--color-foreground);
+        --border-radius: 0.75rem;
+        --toast-top: 1rem;
+        font-family: inherit;
+        pointer-events: auto;
+        z-index: 60;
+        /* Trong app thì nằm ngay dưới header, để không che hộp thư và nút đóng popup. */
+        :root:has(#sidebar) & {
+            --toast-top: 4.25rem;
+        }
+        [data-sonner-toast] {
+            padding: 0.75rem 2.5rem 0.75rem 1rem;
+            @media (width > 600px) {
+                width: max-content;
+                max-width: var(--width);
+            }
+            box-shadow: none;
+            transition-duration: 160ms;
+            > * {
+                transition-duration: 160ms;
+            }
+            &:focus-visible {
+                outline: 2px solid var(--color-ring);
+            }
+        }
+        [data-close-button] {
+            inset: 50% 0.625rem auto auto;
+            transform: translateY(-50%);
+            border: 0;
+            background: transparent;
+            color: var(--color-muted-foreground);
+            box-shadow: none;
+            &:hover {
+                background: var(--color-muted);
+                color: var(--color-foreground);
+            }
+            &:focus-visible {
+                outline: 2px solid var(--color-ring);
+            }
+        }
+    }
     .fade-enter-active,
-    .fade-leave-active,
-    .toast-enter-active,
-    .toast-leave-active {
+    .fade-leave-active {
         transition: opacity 120ms ease-out;
     }
     .fade-enter-from,
-    .fade-leave-to,
-    .toast-enter-from,
-    .toast-leave-to {
+    .fade-leave-to {
         opacity: 0;
-    }
-    .toast-leave-active {
-        position: absolute;
     }
     @keyframes fade-in {
         from {

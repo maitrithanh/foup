@@ -1,6 +1,6 @@
 <script setup>
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { CornerDownRight, ExternalLink, Paperclip, Plus, Trash2, X } from '@lucide/vue';
+import { ArrowRight, CornerDownRight, ExternalLink, Paperclip, Plus, Trash2, X } from '@lucide/vue';
 import { DialogClose, DialogTitle } from 'reka-ui';
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { ask, eventText, fileSize, find, isClosed, isOverdue, PRIORITIES, REPEATS, STATUSES, toast } from '../lib';
@@ -125,12 +125,14 @@ const time = (v) => new Date(v).toLocaleString(lang, { day: 'numeric', month: 's
                 <dd><AssigneePicker :users="assignable" :assignees="task.assignees" :disabled="!canEdit" @save="saveAssignees" /></dd>
                 <dt>{{ $t('Ưu tiên') }}</dt>
                 <dd><Picker variant="ghost" :label="$t('Ưu tiên')" :options="PRIORITIES" :disabled="!canEdit" :model-value="task.priority" @update:model-value="save({ priority: $event })" /></dd>
-                <dt>{{ $t('Bắt đầu') }}</dt>
-                <dd><DatePicker :label="$t('Bắt đầu')" :disabled="!canEdit" :model-value="task.start_date" @update:model-value="save({ start_date: $event })" /></dd>
-                <dt>{{ $t('Hạn chót') }}</dt>
-                <dd><DatePicker :label="$t('Hạn chót')" :disabled="!canEdit" :overdue="isOverdue(task)" :model-value="task.due_date" @update:model-value="save({ due_date: $event })" /></dd>
                 <dt>{{ $t('Lặp lại') }}</dt>
                 <dd><Picker variant="ghost" :label="$t('Lặp lại')" :options="REPEATS" :disabled="!canEdit" :model-value="task.repeat ?? 'none'" @update:model-value="save({ repeat: $event === 'none' ? null : $event })" /></dd>
+                <dt>{{ $t('Thời gian') }}</dt>
+                <dd class="flex flex-wrap items-center xl:col-span-3">
+                    <DatePicker :label="$t('Bắt đầu')" :placeholder="$t('Bắt đầu')" :disabled="!canEdit" :model-value="task.start_date" @update:model-value="save({ start_date: $event })" />
+                    <ArrowRight class="text-muted-foreground size-3.5" aria-hidden="true" />
+                    <DatePicker :label="$t('Hạn chót')" :placeholder="$t('Hạn chót')" :disabled="!canEdit" :overdue="isOverdue(task)" :model-value="task.due_date" @update:model-value="save({ due_date: $event })" />
+                </dd>
                 <dt>{{ $t('Nhãn') }}</dt>
                 <dd class="xl:col-span-3"><LabelPicker :labels :selected="task.labels" :disabled="!canEdit" @save="save({ labels: $event })" /></dd>
             </dl>

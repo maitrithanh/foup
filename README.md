@@ -209,4 +209,4 @@ Tìm thấy lỗ hổng bảo mật? Hãy báo riêng theo [SECURITY.md](SECURIT
 
 Phát hành theo [giấy phép MIT](LICENSE): bạn được tự do dùng, sửa và phân phối, kể cả cho mục đích thương mại, miễn là giữ lại thông báo bản quyền.
 
-FoUp được xây trên [Laravel](https://laravel.com), [Inertia](https://inertiajs.com), [Vue](https://vuejs.org), [Tailwind CSS](https://tailwindcss.com), [Reka UI](https://reka-ui.com), [Tiptap](https://tiptap.dev), [Lucide](https://lucide.dev) và [Iconsax](https://iconsax.io). Cách tổ chức công việc lấy cảm hứng từ [Plane](https://plane.so) và [ClickUp](https://clickup.com); FoUp không liên kết với hai sản phẩm này.
+FoUp được xây trên [Laravel](https://laravel.com), [Inertia](https://inertiajs.com), [Vue](https://vuejs.org), [Tailwind CSS](https://tailwindcss.com), [Reka UI](https://reka-ui.com), [Tiptap](https://tiptap.dev), [Sonner](https://vue-sonner.vercel.app), [Lucide](https://lucide.dev) và [Iconsax](https://iconsax.io). Cách tổ chức công việc lấy cảm hứng từ [Plane](https://plane.so) và [ClickUp](https://clickup.com); FoUp không liên kết với hai sản phẩm này.

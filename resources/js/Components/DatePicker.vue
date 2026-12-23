@@ -6,7 +6,7 @@ import { ref, watch } from 'vue';
 import { day } from '../lib';
 import { lang } from '../i18n';
 
-const props = defineProps({ label: String, disabled: Boolean, overdue: Boolean, defaultOpen: Boolean });
+const props = defineProps({ label: String, placeholder: String, disabled: Boolean, overdue: Boolean, defaultOpen: Boolean });
 const emit = defineEmits(['close']);
 const model = defineModel(); // 'YYYY-MM-DD' hoặc null
 const open = ref(props.defaultOpen);
@@ -19,9 +19,9 @@ const pick = (value) => {
 
 <template>
     <PopoverRoot v-model:open="open">
-        <PopoverTrigger :disabled class="btn btn-ghost btn-sm font-normal disabled:opacity-100" :aria-label="`${label}: ${day(model) || $t('chưa đặt')}`">
+        <PopoverTrigger :disabled class="btn btn-ghost btn-sm font-normal disabled:opacity-100" :title="label" :aria-label="`${label}: ${day(model) || $t('chưa đặt')}`">
             <Calendar aria-hidden="true" />
-            <span :class="overdue ? 'text-destructive font-medium' : model && 'text-foreground'">{{ day(model) || $t('Chưa đặt') }}</span>
+            <span :class="overdue ? 'text-destructive font-medium' : model && 'text-foreground'">{{ day(model) || placeholder || $t('Chưa đặt') }}</span>
         </PopoverTrigger>
         <PopoverPortal>
             <PopoverContent align="start" :side-offset="4" class="menu p-3">

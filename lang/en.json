@@ -694,5 +694,7 @@
     ":email đã là quản trị hệ thống.": ":email is now a system admin.",
     "Đã bắt đầu đồng bộ :started workspace.": "Started syncing :started workspace(s).",
     "Đã đánh dấu đọc hết": "All marked as read",
-    "ban@congty.vn": "you@company.com"
+    "ban@congty.vn": "you@company.com",
+    "Thông báo": "Notifications",
+    "Thời gian": "Dates"
 }

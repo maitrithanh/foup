@@ -209,4 +209,4 @@ Found a vulnerability? Report it privately as described in [SECURITY.md](SECURIT
 
 Released under the [MIT license](LICENSE): you are free to use, modify and distribute it, commercially too, as long as you keep the copyright notice.
 
-FoUp is built on [Laravel](https://laravel.com), [Inertia](https://inertiajs.com), [Vue](https://vuejs.org), [Tailwind CSS](https://tailwindcss.com), [Reka UI](https://reka-ui.com), [Tiptap](https://tiptap.dev), [Lucide](https://lucide.dev) and [Iconsax](https://iconsax.io). The way work is organized is inspired by [Plane](https://plane.so) and [ClickUp](https://clickup.com); FoUp is not affiliated with either.
+FoUp is built on [Laravel](https://laravel.com), [Inertia](https://inertiajs.com), [Vue](https://vuejs.org), [Tailwind CSS](https://tailwindcss.com), [Reka UI](https://reka-ui.com), [Tiptap](https://tiptap.dev), [Sonner](https://vue-sonner.vercel.app), [Lucide](https://lucide.dev) and [Iconsax](https://iconsax.io). The way work is organized is inspired by [Plane](https://plane.so) and [ClickUp](https://clickup.com); FoUp is not affiliated with either.

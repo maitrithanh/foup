@@ -1,5 +1,6 @@
+import { toast as sonner } from 'vue-sonner';
 import { Circle, CircleCheck, CircleDashed, CircleDot, CircleX } from '@lucide/vue';
-import { ref, shallowRef } from 'vue';
+import { shallowRef } from 'vue';
 import { Flag, FlagEmpty } from './priorityIcons';
 import { lang, tr } from './i18n';
 
@@ -96,12 +97,5 @@ export const confirmation = shallowRef(null);
 export const ask = (title, description, action, danger = true) =>
     new Promise((resolve) => (confirmation.value = { title, description, action, danger, resolve }));
 
-/** Thông báo ngắn ở góc màn hình, hiển thị bởi Toaster. Trùng nội dung thì thay cái cũ. */
-export const toasts = ref([]);
-let toastId = 0;
-export const dismiss = (id) => (toasts.value = toasts.value.filter((t) => t.id !== id));
-export const toast = (message, type = 'success') => {
-    const id = ++toastId;
-    toasts.value = [...toasts.value.filter((t) => t.message !== message).slice(-2), { id, message, type }];
-    setTimeout(() => dismiss(id), type === 'error' ? 7000 : 3500);
-};
+/** Thông báo ngắn ở góc màn hình (vue-sonner). Trùng nội dung thì thay cái cũ. */
+export const toast = (message, type = 'success') => sonner[type](message, { id: message, duration: type === 'error' ? 7000 : 3500 });

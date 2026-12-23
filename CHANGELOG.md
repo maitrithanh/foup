@@ -20,6 +20,8 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/) và [Semantic Vers
 - Trang dự án có đường dẫn thư mục, Danh sách, Bảng và Tài liệu là các tab, tiêu đề cột ghim khi cuộn, và nhớ nhóm nào đang thu gọn.
 - Cài đặt chia thành từng mục; thành viên, thùng rác, việc của tôi và trang quản trị dùng chung một kiểu bảng.
 - Xoá thư mục thì các dự án bên trong vào thùng rác cùng lúc.
+- Ngày bắt đầu và hạn chót nằm cùng một hàng trong chi tiết việc.
+- Thông báo dùng vue-sonner, nằm ở góc phải trên; rê chuột để dừng, vuốt để tắt.
 - Trang tài khoản, kết nối AI và quản trị giữ nguyên workspace đang mở ở thanh bên.
 
 ### Bảo mật

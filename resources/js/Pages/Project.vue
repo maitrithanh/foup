@@ -165,7 +165,7 @@ const cancelCreate = async () => {
 };
 const dialogOpen = computed(() => creating.value || (!!props.task && props.task.id !== closed.value));
 // Bấm thanh bên hay thông báo không phải là đóng popup; đi trang khác thì phần đang sửa tự lưu.
-const keepOpen = (e) => e.target.closest?.('#sidebar, [role=status]') && e.preventDefault();
+const keepOpen = (e) => e.target.closest?.('#sidebar, [data-sonner-toaster]') && e.preventDefault();
 const assign = (t, ids) => {
     const known = [...props.assignable, ...t.assignees];
     patch(t.number, { assignees: ids.map((id) => known.find((u) => u.id === id)).sort((a, b) => a.name.localeCompare(b.name, 'vi')) });
