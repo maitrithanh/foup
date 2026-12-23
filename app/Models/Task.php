@@ -65,6 +65,9 @@ class Task extends Model
         $comment = $this->comments()->make(Validator::validate($input, ['body' => 'required|string|max:5000']));
         $comment->user_id = $author->id;
         $comment->save();
+        InboxItem::send($this, $author, [
+            $this->creator_id, ...$this->assignees()->pluck('users.id'), ...$this->comments()->pluck('user_id'),
+        ], 'comment', ['comment_id' => $comment->id]);
 
         return $comment;
     }

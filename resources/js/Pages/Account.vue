@@ -1,6 +1,7 @@
 <script setup>
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import Avatar from '../Components/Avatar.vue';
+import { setTheme, theme, THEMES } from '../theme';
 import DrawingPicker from '../Components/DrawingPicker.vue';
 import Field from '../Components/Field.vue';
 import { drawingIndex } from '../lib';
@@ -33,6 +34,16 @@ const savePassword = () =>
         </form>
 
         <div class="grid gap-6">
+            <section class="card p-5">
+                <h2>Giao diện</h2>
+                <p class="text-muted-foreground mt-1">Chỉ áp dụng cho trình duyệt này.</p>
+                <div class="bg-muted mt-4 grid grid-cols-3 rounded-lg p-0.75" role="group" aria-label="Giao diện">
+                    <button
+                        v-for="t in THEMES" :key="t.key" type="button" :aria-pressed="theme === t.key" @click="setTheme(t.key)"
+                        class="flex h-9 items-center justify-center gap-1.5 rounded-md px-2 font-medium pointer-coarse:h-11" :class="theme === t.key ? 'bg-background text-primary shadow-xs' : 'text-muted-foreground hover:text-foreground'"
+                    ><component :is="t.icon" class="size-4" aria-hidden="true" />{{ t.label }}</button>
+                </div>
+            </section>
             <form class="card grid gap-5 p-5" @submit.prevent="savePassword">
                 <h2>Đổi mật khẩu</h2>
                 <Field v-model="secret.current_password" label="Mật khẩu hiện tại" placeholder="Nhập mật khẩu đang dùng" type="password" required autocomplete="current-password" :error="secret.errors.current_password" />

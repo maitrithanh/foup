@@ -13,7 +13,8 @@ onUnmounted(() => off.forEach((f) => f()));
 </script>
 
 <template>
-    <TransitionGroup tag="div" name="toast" role="status" aria-live="polite" class="pointer-events-none fixed inset-x-4 bottom-4 z-60 flex flex-col items-center gap-2">
+    <!-- Ngang header, bên trái các nút ở góc, để không che nút nào. -->
+    <TransitionGroup tag="div" name="toast" role="status" aria-live="polite" class="pointer-events-none fixed inset-x-4 top-18 z-60 flex flex-col items-end gap-2 lg:top-3.5 lg:right-28">
         <div v-for="t in toasts" :key="t.id" class="bg-popover pointer-events-auto flex w-full items-start gap-2.5 rounded-xl border py-3 pr-2 pl-3.5 shadow-lg sm:w-auto sm:max-w-md">
             <component :is="t.type === 'error' ? CircleX : CircleCheck" class="mt-px size-4.5 shrink-0" :class="t.type === 'error' ? 'text-destructive' : 'text-success'" aria-hidden="true" />
             <p class="min-w-0 flex-1 font-medium break-words">{{ t.message }}</p>

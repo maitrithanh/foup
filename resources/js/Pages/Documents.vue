@@ -16,7 +16,7 @@ const create = () => router.post(base.value);
 <template>
     <Head :title="document?.title ?? `Tài liệu ${project.name}`" />
     <ProjectHeader :project current="docs" />
-    <div class="md:grid md:min-h-[calc(100dvh-3.5rem)] md:grid-cols-[16rem_minmax(0,1fr)]">
+    <div class="md:grid md:min-h-[calc(100dvh-3.5rem-1px)] lg:min-h-[calc(100dvh-4.5rem-3px)] md:grid-cols-[16rem_minmax(0,1fr)]">
         <!-- Điện thoại: hiện danh sách hoặc tài liệu, không hiện cả hai. -->
         <aside class="p-3 md:border-r" :class="{ 'max-md:hidden': document }">
             <div class="mb-1 flex h-9 items-center justify-between pl-2.5">

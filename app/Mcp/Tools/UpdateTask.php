@@ -50,7 +50,7 @@ class UpdateTask extends FoupTool
         if (isset($data['description'])) {
             $data['description'] = RichText::fromMarkdown($request->string('description'));
         }
-        $task->project->updateTask($task, $data);
+        $task->project->updateTask($task, $data, $this->user());
 
         return Response::json(['updated' => array_keys($data), 'url' => $this->taskUrl($task->project, $task)]);
     }

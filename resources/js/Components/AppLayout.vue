@@ -1,9 +1,10 @@
 <script setup>
 import { Link, router, useForm, usePage, usePoll } from '@inertiajs/vue3';
 import { Check, Menu, X } from '@lucide/vue';
-import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle, DropdownMenuContent, DropdownMenuItem, DropdownMenuPortal, DropdownMenuRoot, DropdownMenuSeparator, DropdownMenuTrigger } from 'reka-ui';
+import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle, DropdownMenuContent, DropdownMenuItem, DropdownMenuPortal, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuRoot, DropdownMenuSeparator, DropdownMenuTrigger } from 'reka-ui';
 import { computed, onUnmounted, ref, watch } from 'vue';
-import { ask, toast } from '../lib';
+import { ask, inboxText, toast } from '../lib';
+import { setTheme, theme, THEMES } from '../theme';
 import Avatar from './Avatar.vue';
 import Brand from './Brand.vue';
 import ConfirmDialog from './ConfirmDialog.vue';
@@ -11,7 +12,7 @@ import Field from './Field.vue';
 import FolderDialog from './FolderDialog.vue';
 import FolderIcon from './FolderIcon.vue';
 import Icon from './Icon.vue';
-import InviteBell from './InviteBell.vue';
+import Inbox from './Inbox.vue';
 import Picker from './Picker.vue';
 import PrivateSwitch from './PrivateSwitch.vue';
 import SidebarProject from './SidebarProject.vue';
@@ -25,11 +26,15 @@ const off = router.on('navigate', () => (menuOpen.value = false));
 onUnmounted(off);
 watch(() => page.props.errors?.session, (message) => message && toast(message, 'error'), { immediate: true });
 
-// ponytail: hỏi lại mỗi phút là đủ cho lời mời; cần tức thì thì chuyển sang websocket.
-usePoll(60_000, { only: ['invites'] });
+// ponytail: hỏi lại mỗi phút là đủ cho hộp thư; cần tức thì thì chuyển sang websocket.
+usePoll(60_000, { only: ['invites', 'inbox'] });
 watch(() => page.props.invites, (now, before) => {
     const fresh = now.find((i) => !before.some((b) => b.token === i.token));
     if (fresh) toast(`Bạn được mời vào ${fresh.workspace.name}`);
+});
+watch(() => page.props.inbox?.items, (now, before) => {
+    const fresh = now?.[0];
+    if (fresh?.unread && before && fresh.id > (before[0]?.id ?? 0)) toast(`${fresh.actor?.name ?? 'Ai đó'} ${inboxText(fresh)}: ${fresh.title}`);
 });
 
 const creating = ref(false);
@@ -69,10 +74,10 @@ const nav = (href, exact = false) => {
 </script>
 
 <template>
-    <div class="lg:grid lg:min-h-dvh lg:grid-cols-[var(--sidebar)_minmax(0,1fr)]">
+    <div class="lg:bg-sidebar lg:grid lg:h-dvh lg:grid-cols-[var(--sidebar)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] lg:py-2 lg:pr-2">
         <div class="bg-background sticky top-0 z-20 flex h-14 items-center justify-between border-b px-4 lg:hidden">
             <Brand />
-            <InviteBell class="ml-auto" />
+            <Inbox class="ml-auto" />
             <button class="btn btn-ghost btn-icon" :aria-label="menuOpen ? 'Đóng menu' : 'Mở menu'" :aria-expanded="menuOpen" aria-controls="sidebar" @click="menuOpen = !menuOpen">
                 <X v-if="menuOpen" /><Menu v-else />
             </button>
@@ -80,9 +85,9 @@ const nav = (href, exact = false) => {
 
         <aside
             id="sidebar" :class="menuOpen ? 'flex' : 'hidden'"
-            class="bg-sidebar flex-col gap-3 p-2.5 *:shrink-0 max-lg:fixed max-lg:inset-x-0 max-lg:top-14 max-lg:bottom-0 max-lg:z-20 max-lg:overflow-y-auto lg:sticky lg:top-0 lg:flex lg:h-dvh lg:overflow-y-auto lg:border-r"
+            class="bg-sidebar flex-col gap-3 p-2.5 *:shrink-0 max-lg:fixed max-lg:inset-x-0 max-lg:top-14 max-lg:bottom-0 max-lg:z-20 max-lg:overflow-y-auto lg:flex lg:overflow-y-auto lg:py-1"
         >
-            <div class="hidden h-9 items-center justify-between pl-2 lg:flex"><Brand class="gap-2! text-base! [&_img]:size-6" /><InviteBell class="size-8! [&_svg]:size-4.5!" /></div>
+            <div class="hidden h-9 items-center pl-2 lg:flex"><Brand class="gap-2! text-base! [&_img]:size-6" /></div>
             <DropdownMenuRoot>
                 <DropdownMenuTrigger class="hover:bg-muted/60 data-[state=open]:bg-muted/60 flex h-9 items-center gap-2 rounded-md px-1.5 text-left pointer-coarse:h-11" aria-label="Đổi workspace">
                     <WorkspaceIcon v-if="ws" :workspace="ws" class="size-6!" />
@@ -163,13 +168,24 @@ const nav = (href, exact = false) => {
                         <DropdownMenuItem as-child class="menu-item"><Link href="/account/mcp"><Icon name="connect" />Kết nối AI</Link></DropdownMenuItem>
                         <DropdownMenuItem v-if="page.props.user.is_admin" as-child class="menu-item"><Link href="/admin"><Icon name="shield" />Quản trị hệ thống</Link></DropdownMenuItem>
                         <DropdownMenuSeparator class="bg-border -mx-1 my-1 h-px" />
+                        <DropdownMenuRadioGroup :model-value="theme" aria-label="Giao diện" class="bg-muted my-1 grid grid-cols-3 rounded-lg p-0.75" @update:model-value="setTheme">
+                            <DropdownMenuRadioItem
+                                v-for="t in THEMES" :key="t.key" :value="t.key" :aria-label="t.label" :title="t.label"
+                                class="text-muted-foreground data-highlighted:text-foreground data-[state=checked]:bg-popover data-[state=checked]:text-primary grid h-7.5 cursor-pointer place-items-center rounded-md outline-none data-highlighted:ring-2 data-highlighted:ring-ring/40 data-[state=checked]:shadow-xs pointer-coarse:h-10" @select.prevent
+                            ><component :is="t.icon" class="size-4" aria-hidden="true" /></DropdownMenuRadioItem>
+                        </DropdownMenuRadioGroup>
+                        <DropdownMenuSeparator class="bg-border -mx-1 my-1 h-px" />
                         <DropdownMenuItem class="menu-item" @select="router.post('/logout')"><Icon name="logout" />Đăng xuất</DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenuPortal>
             </DropdownMenuRoot>
         </aside>
 
-        <main class="min-w-0"><slot /></main>
+        <!-- Từ cỡ lg khung này tự cuộn; scroll-region để Inertia đưa về đầu khi chuyển trang. -->
+        <main scroll-region class="bg-background min-w-0 lg:overflow-y-auto lg:rounded-xl lg:border lg:shadow-xs"><slot /></main>
+
+        <!-- Một chỗ duy nhất cho mọi trang: nằm đè lên góc phải của header đang ghim. -->
+        <Inbox class="max-lg:hidden! fixed! top-4.5 right-6 z-20" />
 
         <ConfirmDialog />
         <FolderDialog v-if="canManage" v-model="folder" :workspace="ws" />

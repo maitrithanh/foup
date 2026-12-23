@@ -30,6 +30,9 @@ export const DRAWINGS = 16;
 export const drawingIndex = (n) => ((((+n - 1) % DRAWINGS) + DRAWINGS) % DRAWINGS) + 1;
 export const drawing = (kind, n) => `/brand/${kind}/${drawingIndex(n)}.webp`;
 
+/** Câu mô tả một dòng trong hộp thư, sau tên người thực hiện. */
+export const inboxText = (i) => ({ status: 'đã chuyển trạng thái', assigned: 'đã giao việc cho bạn', comment: 'đã bình luận' })[i.type];
+
 /** Ngày hôm nay theo giờ máy, dạng YYYY-MM-DD để so sánh trực tiếp với due_date. */
 export const today = () => new Date().toLocaleDateString('sv');
 

@@ -27,6 +27,7 @@ class TaskController extends Controller
         DB::transaction(fn () => $project->updateTask(
             $project->addTask($request->user(), $data),
             $request->only('description', 'priority', 'assignee_ids', 'start_date', 'due_date'),
+            $request->user(),
         ));
         Inertia::flash('message', 'Đã thêm việc');
 
@@ -36,7 +37,7 @@ class TaskController extends Controller
     public function update(Request $request, Workspace $workspace, Project $project, Task $task)
     {
         Gate::authorize('contribute', $project);
-        $project->updateTask($task, $request->all());
+        $project->updateTask($task, $request->all(), $request->user());
 
         // Thông báo do Project.vue tạo, vì ở đó có sẵn nhãn của trạng thái và ưu tiên.
         return $request->boolean('close') ? redirect()->route('project', [$workspace, $project->key]) : back();

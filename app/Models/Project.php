@@ -84,7 +84,7 @@ class Project extends Model
     }
 
     /** Kiểm tra và lưu thay đổi của một việc; dùng chung cho web và MCP. Người gọi tự kiểm tra quyền. */
-    public function updateTask(Task $task, array $input): Task
+    public function updateTask(Task $task, array $input, User $actor): Task
     {
         $data = Validator::validate($input, [
             'title' => 'sometimes|required|string|max:255',
@@ -105,10 +105,18 @@ class Project extends Model
         if ($task->isDirty(['start_date', 'due_date']) && $task->start_date && $task->due_date && $task->start_date->gt($task->due_date)) {
             throw ValidationException::withMessages(['due_date' => 'Hạn chót phải sau ngày bắt đầu.']);
         }
-        DB::transaction(function () use ($task, $data) {
+        DB::transaction(function () use ($task, $data, $actor) {
+            $before = $task->assignees()->pluck('users.id');
+            $moved = $task->exists && $task->isDirty('status');
             $task->save();
             if (isset($data['assignee_ids'])) {
                 $task->assignees()->sync($data['assignee_ids']);
+            }
+            $now = isset($data['assignee_ids']) ? collect($data['assignee_ids'])->map(intval(...)) : $before;
+            InboxItem::send($task, $actor, $now->diff($before), 'assigned');
+            if ($moved) {
+                // Người vừa được giao chỉ cần một thông báo.
+                InboxItem::send($task, $actor, $now->intersect($before)->push($task->creator_id), 'status', ['status' => $task->status]);
             }
         });
 

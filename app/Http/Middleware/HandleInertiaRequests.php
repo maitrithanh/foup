@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\InboxItem;
 use App\Models\User;
 use App\Models\Workspace;
 use Illuminate\Http\Request;
@@ -20,6 +21,7 @@ class HandleInertiaRequests extends Middleware
             'workspaces' => fn () => $request->user()?->workspaces()->orderBy('name')->get(['workspaces.id', 'name', 'slug', 'icon'])
                 ->map->only('id', 'name', 'slug', 'icon') ?? [],
             'invites' => fn () => $request->user()?->pendingInvitations()->map->summary() ?? [],
+            'inbox' => fn () => $request->user() ? InboxItem::summary($request->user()) : null,
             'workspace' => fn () => $this->workspace($request),
         ];
     }

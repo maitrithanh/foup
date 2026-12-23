@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\InboxItem;
 use App\Models\Project;
 use App\Models\User;
 use App\Models\Workspace;
@@ -200,6 +201,38 @@ class PermissionTest extends TestCase
         $this->post('/w/acme/icon', ['drawing' => 3])->assertSessionHasNoErrors();
         $this->assertSame('3', $this->w->fresh()->icon);
         Storage::disk('public')->assertMissing($path);
+    }
+
+    public function test_inbox_tells_the_right_people_and_hides_lost_projects(): void
+    {
+        ['owner' => $owner, 'admin' => $admin, 'member' => $member] = $this->u;
+        $task = $this->private->addTask($owner, ['title' => 'Bí mật']);
+        $url = "/w/acme/p/PRIV/{$task->number}";
+        $this->private->members()->attach($member, ['role' => 'member']);
+        $types = fn (User $u) => InboxItem::summary($u->fresh())['items']->pluck('type')->all();
+
+        $this->actingAs($admin)->patch($url, ['assignee_ids' => [$member->id, $admin->id], 'status' => 'in_progress']);
+        $this->assertSame(['assigned'], $types($member));
+        $this->assertSame(['status'], $types($owner));
+        $this->assertSame([], $types($admin));
+
+        // Đổi tiếp khi chưa đọc: chỉ còn trạng thái mới nhất. Sửa tên không báo ai.
+        $this->patch($url, ['status' => 'done']);
+        $this->patch($url, ['title' => 'Bí mật 2']);
+        $this->assertSame(['done'], InboxItem::summary($owner->fresh())['items']->pluck('status')->all());
+
+        $this->actingAs($member)->post("{$url}/comments", ['body' => 'Xong rồi']);
+        $this->assertSame(['comment', 'status'], $types($owner));
+        $this->assertSame(['comment'], $types($admin));
+
+        // Mở việc là đã đọc, chỉ của người mở.
+        $this->actingAs($owner)->get($url)->assertInertia(fn (Page $page) => $page->where('inbox.unread', 0)->count('inbox.items', 2));
+        $this->assertSame(1, InboxItem::summary($admin->fresh())['unread']);
+
+        // Mất quyền vào dự án riêng tư thì không còn thấy tên việc.
+        $this->assertNotEmpty($types($member));
+        $this->private->members()->detach($member);
+        $this->assertSame(['unread' => 0, 'items' => []], [...($s = InboxItem::summary($member->fresh())), 'items' => $s['items']->all()]);
     }
 
     public function test_folder_icon_can_be_a_preset_or_a_safe_upload(): void

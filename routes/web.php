@@ -9,7 +9,10 @@ use App\Http\Controllers\McpController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\TaskController;
 use App\Http\Controllers\WorkspaceController;
+use App\Models\InboxItem;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
 
 Route::middleware('guest')->group(function () {
     Route::inertia('/login', 'Auth', ['mode' => 'login'])->name('login');
@@ -27,6 +30,13 @@ Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::inertia('/account', 'Account');
     Route::put('/account', [AuthController::class, 'updateAccount']);
+
+    Route::post('/inbox/read', function (Request $request) {
+        InboxItem::where('user_id', $request->user()->id)->whereNull('read_at')->update(['read_at' => now()]);
+        Inertia::flash('message', 'Đã đánh dấu đọc hết');
+
+        return back();
+    });
 
     Route::get('/account/mcp', [McpController::class, 'index']);
     Route::post('/account/mcp', [McpController::class, 'store']);

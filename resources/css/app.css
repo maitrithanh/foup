@@ -26,6 +26,12 @@
     :root {
         color-scheme: light dark;
     }
+    :root[data-theme='light'] {
+        color-scheme: light;
+    }
+    :root[data-theme='dark'] {
+        color-scheme: dark;
+    }
     * {
         border-color: var(--color-border);
     }
@@ -213,10 +219,12 @@
     /* Ghim dưới thanh logo (h-14) ở màn hình nhỏ, sát mép trên từ lg. */
     .page-header {
         @apply bg-background sticky top-14 z-10 flex h-14 items-center border-b px-4 md:px-6 lg:top-0;
+        /* Chừa chỗ cho hộp thư đặt ở AppLayout. */
+        @apply lg:pr-16;
     }
 
     .page-grid {
-        @apply grid grid-cols-1 items-start gap-6 px-4 py-6 md:px-6 xl:grid-cols-[minmax(0,1fr)_minmax(22rem,28rem)] 2xl:grid-cols-[minmax(0,1fr)_minmax(28rem,34rem)];
+        @apply grid grid-cols-1 items-start gap-6 px-4 py-6 md:px-6 xl:grid-cols-[minmax(0,1fr)_22rem] 2xl:grid-cols-[minmax(0,1fr)_minmax(28rem,34rem)];
     }
     .overlay {
         @apply fixed inset-0 z-50 bg-black/50;
@@ -226,10 +234,10 @@
     }
     /* Popup việc chỉ phủ vùng nội dung: từ lg, thanh bên vẫn sáng và bấm được. */
     .overlay-content {
-        @apply lg:left-(--sidebar);
+        @apply lg:inset-2 lg:left-(--sidebar) lg:rounded-xl;
     }
     .dialog-task {
-        @apply inset-0 mx-auto flex w-auto max-w-7xl translate-0 flex-col overflow-hidden overscroll-contain p-0 max-sm:rounded-none max-sm:border-0 sm:inset-6 lg:left-[calc(var(--sidebar)+1.5rem)];
+        @apply inset-0 mx-auto flex w-auto max-w-7xl translate-0 flex-col overflow-hidden overscroll-contain p-0 max-sm:rounded-none max-sm:border-0 sm:inset-6 lg:left-[calc(var(--sidebar)+1rem)];
     }
 }
 

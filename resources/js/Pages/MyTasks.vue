@@ -33,7 +33,7 @@ const groups = computed(() => {
             <h2 class="mb-2 px-1" :class="{ 'text-destructive': g.late }">{{ g.name }} <span class="text-muted-foreground font-normal tabular-nums">{{ g.items.length }}</span></h2>
             <ul class="card divide-y overflow-hidden">
                 <li v-for="t in g.items" :key="t.id">
-                    <Link :href="`/w/${ws.slug}/p/${t.project.key}/${t.number}`" class="hover:bg-muted/50 grid min-h-12 grid-cols-[1rem_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2 -outline-offset-2 sm:grid-cols-[1rem_minmax(0,1fr)_9rem_6rem_5rem]">
+                    <Link :href="`/w/${ws.slug}/p/${t.project.key}/${t.number}`" class="hover:bg-muted/50 grid min-h-12 grid-cols-[1rem_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2 -outline-offset-2 sm:grid-cols-[1rem_minmax(0,1fr)_7rem_6rem_4rem]">
                         <OptionIcon :option="find(STATUSES, t.status)" />
                         <span class="min-w-0"><span class="block break-words">{{ t.title }}</span><span class="text-muted-foreground block truncate text-xs sm:hidden">{{ t.project.name }}</span></span>
                         <span class="text-muted-foreground truncate max-sm:hidden">{{ t.project.name }}</span>

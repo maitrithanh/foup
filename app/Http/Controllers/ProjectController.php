@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\InboxItem;
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\User;
@@ -35,6 +36,8 @@ class ProjectController extends Controller
     {
         Gate::authorize('view', $project);
         $user = $request->user();
+        // Mở việc là đã đọc các thông báo của việc đó.
+        $task && InboxItem::where('user_id', $user->id)->where('task_id', $task->id)->whereNull('read_at')->update(['read_at' => now()]);
 
         return Inertia::render('Project', [
             'project' => fn () => [
