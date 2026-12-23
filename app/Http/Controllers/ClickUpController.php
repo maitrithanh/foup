@@ -50,7 +50,7 @@ class ClickUpController extends Controller
     public function connect(Request $request, Workspace $workspace)
     {
         Gate::authorize('manage', $workspace);
-        $token = $request->validate(['token' => ['required', 'string', 'max:200', 'regex:/^pk_\w+$/']], ['token.regex' => 'Mã API của ClickUp bắt đầu bằng pk_.'])['token'];
+        $token = $request->validate(['token' => ['required', 'string', 'max:200', 'regex:/^pk_\w+$/']], ['token.regex' => __('Mã API của ClickUp bắt đầu bằng pk_.')])['token'];
         try {
             $api = new ClickUp($token);
             $user = $api->get('user')['user'] ?? [];
@@ -59,7 +59,7 @@ class ClickUpController extends Controller
             throw ValidationException::withMessages(['token' => $e->getMessage()]);
         }
         if (! $teams) {
-            throw ValidationException::withMessages(['token' => 'Mã này không vào được workspace ClickUp nào.']);
+            throw ValidationException::withMessages(['token' => __('Mã này không vào được workspace ClickUp nào.')]);
         }
         $old = $workspace->clickup;
         abort_if($old?->isRunning(), 409);
@@ -73,7 +73,7 @@ class ClickUpController extends Controller
             'message' => null,
         ]);
         Cache::forget($this->cacheKey($connection));
-        Inertia::flash('message', 'Đã kết nối ClickUp');
+        Inertia::flash('message', __('Đã kết nối ClickUp'));
 
         return back();
     }
@@ -82,7 +82,7 @@ class ClickUpController extends Controller
     {
         $connection = $this->connection($workspace);
         $connection->update($request->validate(['team_id' => ['required', Rule::in(array_column($connection->teams, 'id'))]]));
-        Inertia::flash('message', 'Đã đổi workspace ClickUp');
+        Inertia::flash('message', __('Đã đổi workspace ClickUp'));
 
         return back();
     }
@@ -91,7 +91,7 @@ class ClickUpController extends Controller
     public function sync(Request $request, Workspace $workspace)
     {
         $connection = $this->connection($workspace);
-        $data = $request->validate(['lists' => 'required|array|min:1', 'lists.*' => 'string', 'is_private' => 'required|boolean'], ['lists.required' => 'Hãy chọn ít nhất một danh sách.']);
+        $data = $request->validate(['lists' => 'required|array|min:1', 'lists.*' => 'string', 'is_private' => 'required|boolean'], ['lists.required' => __('Hãy chọn ít nhất một danh sách.')]);
         abort_if($connection->isRunning(), 409);
         try {
             // Chỉ nhận danh sách mà chính mã này xem được.
@@ -111,9 +111,9 @@ class ClickUpController extends Controller
             $list->fill(['name' => $item['name'], 'folder' => $item['folder'] ?? $item['space'], 'enabled' => true])->save();
         }
         if (! $connection->startSync()) {
-            throw ValidationException::withMessages(['lists' => 'Không bắt đầu được. Hãy kết nối lại bằng mã của bạn.']);
+            throw ValidationException::withMessages(['lists' => __('Không bắt đầu được. Hãy kết nối lại bằng mã của bạn.')]);
         }
-        Inertia::flash('message', 'Đã bắt đầu đồng bộ');
+        Inertia::flash('message', __('Đã bắt đầu đồng bộ'));
 
         return back();
     }
@@ -121,7 +121,7 @@ class ClickUpController extends Controller
     public function disconnect(Workspace $workspace)
     {
         $this->connection($workspace)->update(['token' => null, 'status' => 'idle', 'message' => null]);
-        Inertia::flash('message', 'Đã ngắt kết nối ClickUp');
+        Inertia::flash('message', __('Đã ngắt kết nối ClickUp'));
 
         return back();
     }

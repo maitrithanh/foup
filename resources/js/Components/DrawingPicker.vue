@@ -22,11 +22,11 @@ const done = (event, value) => {
                 <div class="grid grid-cols-4 gap-1">
                     <button
                         v-for="n in DRAWINGS" :key="n" type="button" class="hover:bg-muted rounded-lg p-1.5" :class="{ 'bg-primary/10 ring-primary ring-2': n === current }"
-                        :aria-label="`Hình ${n}`" :aria-pressed="n === current" @click="done('pick', n)"
+                        :aria-label="$t('Hình :n', { n })" :aria-pressed="n === current" @click="done('pick', n)"
                     ><img :src="drawing(kind, n)" alt="" class="size-11 rounded-full object-cover" /></button>
                 </div>
                 <template v-if="upload">
-                    <button type="button" class="btn btn-ghost btn-sm mt-2 w-full" @click="input.click()">Tải ảnh lên</button>
+                    <button type="button" class="btn btn-ghost btn-sm mt-2 w-full" @click="input.click()">{{ $t('Tải ảnh lên') }}</button>
                     <input ref="input" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" @change="$event.target.files[0] && done('file', $event.target.files[0])" />
                 </template>
             </PopoverContent>

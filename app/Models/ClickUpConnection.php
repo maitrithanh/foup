@@ -64,7 +64,7 @@ class ClickUpConnection extends Model
         }
         $claimed = static::whereKey($this->id)
             ->where(fn ($q) => $q->where('status', '!=', 'running')->orWhere('heartbeat_at', '<', now()->subMinutes(5)))
-            ->update(['status' => 'running', 'message' => 'Đang bắt đầu', 'heartbeat_at' => now()]);
+            ->update(['status' => 'running', 'message' => __('Đang bắt đầu'), 'heartbeat_at' => now()]);
         if ($claimed) {
             // Tiến trình riêng, không cần bật queue worker.
             SyncClickUp::dispatch($this->id)->onConnection('background');

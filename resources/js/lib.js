@@ -1,34 +1,35 @@
 import { Circle, CircleCheck, CircleDashed, CircleDot, CircleX } from '@lucide/vue';
 import { ref, shallowRef } from 'vue';
 import { Flag, FlagEmpty } from './priorityIcons';
+import { lang, tr } from './i18n';
 
 const options = (map) => Object.entries(map).map(([value, [label, icon, color, solid]]) => ({ value, label, icon, color, solid }));
 
 export const STATUSES = options({
-    backlog: ['Chờ xếp lịch', CircleDashed, 'text-violet', 'bg-violet'],
-    todo: ['Cần làm', Circle, 'text-info', 'bg-info'],
-    in_progress: ['Đang làm', CircleDot, 'text-warning', 'bg-warning'],
-    done: ['Xong', CircleCheck, 'text-success', 'bg-success'],
-    cancelled: ['Đã huỷ', CircleX, 'text-muted-foreground', 'bg-muted-foreground'],
+    backlog: [tr('Chờ xếp lịch'), CircleDashed, 'text-violet', 'bg-violet'],
+    todo: [tr('Cần làm'), Circle, 'text-info', 'bg-info'],
+    in_progress: [tr('Đang làm'), CircleDot, 'text-warning', 'bg-warning'],
+    done: [tr('Xong'), CircleCheck, 'text-success', 'bg-success'],
+    cancelled: [tr('Đã huỷ'), CircleX, 'text-muted-foreground', 'bg-muted-foreground'],
 });
 export const PRIORITIES = options({
-    urgent: ['Khẩn cấp', Flag, 'text-destructive'],
-    high: ['Cao', Flag, 'text-warning'],
-    medium: ['Vừa', Flag, 'text-info'],
-    low: ['Thấp', Flag, 'text-muted-foreground'],
-    none: ['Không đặt', FlagEmpty, 'text-muted-foreground'],
+    urgent: [tr('Khẩn cấp'), Flag, 'text-destructive'],
+    high: [tr('Cao'), Flag, 'text-warning'],
+    medium: [tr('Vừa'), Flag, 'text-info'],
+    low: [tr('Thấp'), Flag, 'text-muted-foreground'],
+    none: [tr('Không đặt'), FlagEmpty, 'text-muted-foreground'],
 });
 export const find = (list, value) => list.find((o) => o.value === value);
 export const userOption = (u) => ({ value: u.id, label: u.name, user: u });
 
-export const WORKSPACE_ROLE = { owner: 'Chủ sở hữu', admin: 'Quản trị', member: 'Thành viên', guest: 'Khách' };
+export const WORKSPACE_ROLE = { owner: tr('Chủ sở hữu'), admin: tr('Quản trị'), member: tr('Thành viên'), guest: tr('Khách') };
 export const ROLE_CAN = {
-    owner: 'Toàn quyền với workspace, kể cả xoá và chuyển quyền sở hữu.',
-    admin: 'Quản lý người, mọi dự án và cài đặt.',
-    member: 'Tạo và làm việc trong dự án chung, cùng dự án riêng tư được thêm vào.',
-    guest: 'Xem và bình luận trong dự án được thêm vào.',
+    owner: tr('Toàn quyền với workspace, kể cả xoá và chuyển quyền sở hữu.'),
+    admin: tr('Quản lý người, mọi dự án và cài đặt.'),
+    member: tr('Tạo và làm việc trong dự án chung, cùng dự án riêng tư được thêm vào.'),
+    guest: tr('Xem và bình luận trong dự án được thêm vào.'),
 };
-export const PROJECT_ROLE = { admin: 'Quản lý', member: 'Thành viên', viewer: 'Người xem' };
+export const PROJECT_ROLE = { admin: tr('Quản lý'), member: tr('Thành viên'), viewer: tr('Người xem') };
 export const roleOptions = (map, keys = Object.keys(map)) => keys.map((value) => ({ value, label: map[value] }));
 
 /** Hình vẽ tay trong public/brand/{kind}/1..16.webp. Số lớn hơn (id) thì quay vòng, nên ai cũng có hình mặc định. */
@@ -37,26 +38,26 @@ export const drawingIndex = (n) => ((((+n - 1) % DRAWINGS) + DRAWINGS) % DRAWING
 export const drawing = (kind, n) => `/brand/${kind}/${drawingIndex(n)}.webp`;
 
 /** Câu mô tả một dòng trong hộp thư, sau tên người thực hiện. */
-export const inboxText = (i) => ({ status: 'đã chuyển trạng thái', assigned: 'đã giao việc cho bạn', comment: 'đã bình luận', mention: 'đã nhắc tới bạn' })[i.type];
+export const inboxText = (i) => ({ status: tr('đã chuyển trạng thái'), assigned: tr('đã giao việc cho bạn'), comment: tr('đã bình luận'), mention: tr('đã nhắc tới bạn') })[i.type];
 
-export const REPEATS = [['', 'Không lặp'], ['daily', 'Hằng ngày'], ['weekdays', 'Ngày làm việc'], ['weekly', 'Hằng tuần'], ['monthly', 'Hằng tháng'], ['yearly', 'Hằng năm']].map(([value, label]) => ({ value: value || 'none', label }));
+export const REPEATS = [['', tr('Không lặp')], ['daily', tr('Hằng ngày')], ['weekdays', tr('Ngày làm việc')], ['weekly', tr('Hằng tuần')], ['monthly', tr('Hằng tháng')], ['yearly', tr('Hằng năm')]].map(([value, label]) => ({ value: value || 'none', label }));
 export const repeatLabel = (v) => find(REPEATS, v ?? 'none').label;
 
 /** Bỏ dấu và viết thường, để tìm “binh” ra “Bình”. */
 export const plain = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
 
-export const fileSize = (bytes) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toLocaleString('vi', { maximumFractionDigits: 1 })} MB`);
+export const fileSize = (bytes) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toLocaleString(lang, { maximumFractionDigits: 1 })} MB`);
 
 /** Tải một tệp lên cho trình soạn thảo; trả về {url, name, image}. Lỗi thì ném Error có lời giải thích. */
 export const uploadFile = async (url, file, max) => {
-    if (file.size > max) throw new Error(`${file.name} vượt quá ${fileSize(max)}`);
+    if (file.size > max) throw new Error(tr(':name vượt quá :size', { name: file.name, size: fileSize(max) }));
     const body = new FormData();
     body.append('file', file);
     const token = decodeURIComponent(document.cookie.match(/XSRF-TOKEN=([^;]+)/)?.[1] ?? '');
     const response = await fetch(url, { method: 'POST', body, headers: { Accept: 'application/json', 'X-XSRF-TOKEN': token } }).catch(() => null);
     if (response?.ok) return response.json();
-    const reason = response?.status === 422 ? (await response.json()).message : 'Hãy thử lại.';
-    throw new Error(`Chưa tải được ${file.name}. ${reason}`);
+    const reason = response?.status === 422 ? (await response.json()).message : tr('Hãy thử lại.');
+    throw new Error(tr('Chưa tải được :name. :reason', { name: file.name, reason }));
 };
 
 /** Một dòng lịch sử của việc, sau tên người sửa. */
@@ -64,17 +65,17 @@ export const eventText = ({ field, old, new: now }) => {
     const option = (list) => find(list, now)?.label;
     const pair = (add, drop) => [now && `${add} ${now}`, old && `${drop} ${old}`].filter(Boolean).join(', ');
     return {
-        title: () => `đổi tên thành “${now}”`,
-        description: () => 'sửa mô tả',
-        status: () => `chuyển từ “${find(STATUSES, old)?.label}” sang “${option(STATUSES)}”`,
-        priority: () => (now === 'none' ? 'bỏ ưu tiên' : `đặt ưu tiên “${option(PRIORITIES)}”`),
-        start_date: () => (now ? `đặt ngày bắt đầu ${day(now)}` : 'bỏ ngày bắt đầu'),
-        due_date: () => (now ? `đặt hạn chót ${day(now)}` : 'bỏ hạn chót'),
-        repeat: () => (now ? `đặt lặp lại ${repeatLabel(now).toLowerCase()}` : 'tắt lặp lại'),
-        assignees: () => pair('giao cho', 'bỏ'),
-        labels: () => pair('gắn nhãn', 'gỡ nhãn'),
-        files: () => pair('đính kèm', 'xoá tệp'),
-    }[field]?.() ?? 'sửa việc';
+        title: () => tr('đổi tên thành “:now”', { now }),
+        description: () => tr('sửa mô tả'),
+        status: () => tr('chuyển từ “:old” sang “:new”', { old: find(STATUSES, old)?.label, new: option(STATUSES) }),
+        priority: () => (now === 'none' ? tr('bỏ ưu tiên') : tr('đặt ưu tiên “:value”', { value: option(PRIORITIES) })),
+        start_date: () => (now ? tr('đặt ngày bắt đầu :value', { value: day(now) }) : tr('bỏ ngày bắt đầu')),
+        due_date: () => (now ? tr('đặt hạn chót :value', { value: day(now) }) : tr('bỏ hạn chót')),
+        repeat: () => (now ? tr('đặt lặp lại :value', { value: repeatLabel(now).toLowerCase() }) : tr('tắt lặp lại')),
+        assignees: () => pair(tr('giao cho'), tr('bỏ')),
+        labels: () => pair(tr('gắn nhãn'), tr('gỡ nhãn')),
+        files: () => pair(tr('đính kèm'), tr('xoá tệp')),
+    }[field]?.() ?? tr('sửa việc');
 };
 
 /** Ngày hôm nay theo giờ máy, dạng YYYY-MM-DD để so sánh trực tiếp với due_date. */
@@ -83,6 +84,7 @@ export const today = () => new Date().toLocaleDateString('sv');
 export const day = (value) => {
     if (!value) return '';
     const [y, m, d] = value.slice(0, 10).split('-');
+    if (lang === 'en') return new Date(+y, m - 1, +d).toLocaleDateString('en', { day: 'numeric', month: 'short', ...(y !== today().slice(0, 4) && { year: 'numeric' }) });
     return y === today().slice(0, 4) ? `${+d} thg ${+m}` : `${+d} thg ${+m}, ${y}`;
 };
 

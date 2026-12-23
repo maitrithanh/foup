@@ -37,6 +37,7 @@ GitHub chạy lại các bước này, và thử build cả ảnh Docker.
 - **HTML do người dùng nhập đi qua `App\Support\RichText`** trước khi lưu.
 - **Giao diện dùng lại cái đã có:** `SettingSection` cho cài đặt, `.list-head` và `.list-row` cho danh sách, `.btn`, `.field`, `.badge` trong `app.css`. Không dùng bóng đổ, hạn chế hiệu ứng.
 - **Mỗi thao tác có một thông báo** nói rõ vừa làm gì, và mỗi ô nhập có placeholder.
+- **Chữ hiện cho người dùng viết bằng tiếng Việt trong `$t()`, `tr()` (Vue) hoặc `__()` (PHP),** rồi thêm bản tiếng Anh vào `lang/en.json`. Trong Vue, câu có số nhiều viết `:count task|:count tasks`. Phía PHP đừng dùng `trans_choice()`: nó trả về tiếng Anh cả khi đang dùng tiếng Việt. Thiếu bản dịch thì test báo lỗi.
 - **Migration chỉ thêm:** đừng sửa file đã phát hành.
 - **Thư viện mới** cần có lý do rõ ràng trong pull request.
 - Commit viết ngắn, ở thể mệnh lệnh. Thay đổi người dùng nhận ra thì ghi vào [CHANGELOG.md](CHANGELOG.md).

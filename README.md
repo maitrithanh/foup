@@ -40,7 +40,8 @@ Kết nối được với Claude Code, Codex, Cursor và VS Code qua MCP.
 - **Phân quyền hai lớp.** Vai trò trong workspace và vai trò riêng trong từng dự án.
 - **Kết nối AI qua MCP.** Công cụ AI đọc, tạo và sửa việc với đúng quyền của người dùng, không có quyền xoá.
 - **Nhập từ ClickUp.** Đồng bộ một chiều, chạy lại không tạo trùng.
-- **Giao diện tiếng Việt.** Dùng được trên điện thoại. Chọn giao diện sáng, tối hoặc theo máy.
+- **Tiếng Việt và tiếng Anh.** Mỗi người chọn ngôn ngữ của mình, kể cả thư FoUp gửi. Máy chủ mặc định tiếng Việt; đặt `APP_LOCALE=en` để đổi.
+- **Dùng được trên điện thoại.** Chọn giao diện sáng, tối hoặc theo máy.
 
 <table>
   <tr>
@@ -195,6 +196,7 @@ vendor/bin/pint                                                   # định dạ
 | `app/Mcp/Tools` | Công cụ dành cho AI |
 | `app/Support/RichText.php` | Lọc HTML của mô tả và tài liệu trước khi lưu |
 | `resources/js/Pages`, `resources/js/Components` | Giao diện Vue |
+| `lang/en.json` | Bản tiếng Anh, khoá là câu tiếng Việt; dùng chung cho PHP và Vue |
 | `resources/css/app.css` | Màu và kiểu chung; màu chính là `--color-primary` |
 
 ## Đóng góp

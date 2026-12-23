@@ -51,7 +51,7 @@ class WorkspaceController extends Controller
 
             return $workspace;
         });
-        Inertia::flash('message', 'Đã tạo workspace');
+        Inertia::flash('message', __('Đã tạo workspace'));
 
         return redirect()->route('workspace', $workspace);
     }
@@ -107,7 +107,7 @@ class WorkspaceController extends Controller
             'name' => 'sometimes|required|string|max:80',
             'mcp_enabled' => 'sometimes|required|boolean',
         ]));
-        Inertia::flash('message', $request->has('mcp_enabled') ? ($workspace->mcp_enabled ? 'Đã bật kết nối AI' : 'Đã tắt kết nối AI') : 'Đã lưu workspace');
+        Inertia::flash('message', $request->has('mcp_enabled') ? ($workspace->mcp_enabled ? __('Đã bật kết nối AI') : __('Đã tắt kết nối AI')) : __('Đã lưu workspace'));
 
         return back();
     }
@@ -123,7 +123,7 @@ class WorkspaceController extends Controller
         $workspace->icon = $request->file('file')?->store('workspaces', 'public') ?? (string) $request->integer('drawing');
         $workspace->save();
         IconUpload::delete($old);
-        Inertia::flash('message', 'Đã đổi icon');
+        Inertia::flash('message', __('Đã đổi icon'));
 
         return back();
     }
@@ -133,7 +133,7 @@ class WorkspaceController extends Controller
         Gate::authorize('own', $workspace);
         $request->validate(['confirm' => ['required', Rule::in([$workspace->name])]]);
         $workspace->delete();
-        Inertia::flash('message', 'Đã chuyển workspace vào thùng rác');
+        Inertia::flash('message', __('Đã chuyển workspace vào thùng rác'));
 
         return redirect('/');
     }
@@ -145,7 +145,7 @@ class WorkspaceController extends Controller
             'name' => ['sometimes', 'required', 'string', 'max:40', Rule::unique('labels')->where('workspace_id', $workspace->id)->ignore($label)],
             'color' => 'sometimes|required|integer|between:0,'.(Label::COLORS - 1),
         ]));
-        Inertia::flash('message', 'Đã lưu nhãn');
+        Inertia::flash('message', __('Đã lưu nhãn'));
 
         return back();
     }
@@ -154,7 +154,7 @@ class WorkspaceController extends Controller
     {
         Gate::authorize('manage', $workspace);
         $label->delete();
-        Inertia::flash('message', "Đã xoá nhãn {$label->name}");
+        Inertia::flash('message', __('Đã xoá nhãn :name', ['name' => $label->name]));
 
         return back();
     }
@@ -174,7 +174,7 @@ class WorkspaceController extends Controller
             }
             $workspace->members()->updateExistingPivot($user->id, ['role' => $role]);
         });
-        Inertia::flash('message', 'Đã đổi vai trò');
+        Inertia::flash('message', __('Đã đổi vai trò'));
 
         return back();
     }
@@ -196,7 +196,7 @@ class WorkspaceController extends Controller
             $workspace->members()->detach($user);
         });
 
-        Inertia::flash('message', $leaving ? "Bạn đã rời {$workspace->name}" : "Đã xoá {$user->name} khỏi workspace");
+        Inertia::flash('message', $leaving ? __('Bạn đã rời :name', ['name' => $workspace->name]) : __('Đã xoá :name khỏi workspace', ['name' => $user->name]));
 
         return $leaving ? redirect('/') : back();
     }
@@ -219,7 +219,7 @@ class WorkspaceController extends Controller
             'role' => ['required', Rule::in(Workspace::ROLES)],
         ]);
         if ($workspace->members()->where('email', $data['email'])->exists()) {
-            throw ValidationException::withMessages(['email' => 'Người này đã ở trong workspace.']);
+            throw ValidationException::withMessages(['email' => __('Người này đã ở trong workspace.')]);
         }
         // Mời lại cùng email thì thay liên kết cũ.
         $invitation = $workspace->invitations()->updateOrCreate(
@@ -228,16 +228,16 @@ class WorkspaceController extends Controller
                 'invited_by' => $request->user()->id],
         );
         if (! Mailing::enabled()) {
-            Inertia::flash('message', 'Đã tạo lời mời');
+            Inertia::flash('message', __('Đã tạo lời mời'));
 
             return back();
         }
         try {
             Notification::route('mail', $invitation->email)->notify(new WorkspaceInvite($invitation->load('workspace', 'inviter')));
-            Inertia::flash('message', "Đã gửi lời mời tới {$invitation->email}");
+            Inertia::flash('message', __('Đã gửi lời mời tới :email', ['email' => $invitation->email]));
         } catch (Throwable $e) {
             report($e);
-            Inertia::flash('message', 'Đã tạo lời mời nhưng chưa gửi được thư. Hãy sao chép liên kết để gửi.');
+            Inertia::flash('message', __('Đã tạo lời mời nhưng chưa gửi được thư. Hãy sao chép liên kết để gửi.'));
         }
 
         return back();
@@ -247,7 +247,7 @@ class WorkspaceController extends Controller
     {
         Gate::authorize('manage', $workspace);
         $invitation->delete();
-        Inertia::flash('message', 'Đã thu hồi lời mời');
+        Inertia::flash('message', __('Đã thu hồi lời mời'));
 
         return back();
     }
@@ -285,7 +285,7 @@ class WorkspaceController extends Controller
             $invitation->delete();
         });
 
-        Inertia::flash('message', "Bạn đã vào {$invitation->workspace->name}");
+        Inertia::flash('message', __('Bạn đã vào :name', ['name' => $invitation->workspace->name]));
 
         return redirect()->route('workspace', $invitation->workspace);
     }
@@ -295,7 +295,7 @@ class WorkspaceController extends Controller
         $invitation = $this->findInvite($token);
         abort_unless($invitation->isFor($request->user()), 403);
         $invitation->delete();
-        Inertia::flash('message', 'Đã từ chối lời mời');
+        Inertia::flash('message', __('Đã từ chối lời mời'));
 
         // Trang lời mời không còn gì để xem sau khi từ chối.
         return url()->previous() === route('invite', $token) ? redirect('/') : back();

@@ -35,7 +35,7 @@ class McpController extends Controller
             ($data['days'] ?? null) ? now()->addDays((int) $data['days']) : null,
         );
         // Chỉ hiện một lần; database chỉ lưu bản băm.
-        Inertia::flash(['message' => 'Đã tạo mã truy cập', 'token' => $token->plainTextToken]);
+        Inertia::flash(['message' => __('Đã tạo mã truy cập'), 'token' => $token->plainTextToken]);
 
         return back();
     }
@@ -43,7 +43,7 @@ class McpController extends Controller
     public function destroy(Request $request, int $token)
     {
         $request->user()->tokens()->whereKey($token)->delete();
-        Inertia::flash('message', 'Đã thu hồi mã');
+        Inertia::flash('message', __('Đã thu hồi mã'));
 
         return back();
     }

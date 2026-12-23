@@ -42,7 +42,7 @@ class TrashController extends Controller
     {
         $item = $this->find($request, $workspace, $type, $id);
         $item->restore();
-        Inertia::flash('message', 'Đã khôi phục “'.($item->title ?? $item->name).'”');
+        Inertia::flash('message', __('Đã khôi phục “:name”', ['name' => $item->title ?? $item->name]));
 
         return back();
     }
@@ -51,7 +51,7 @@ class TrashController extends Controller
     {
         $item = $this->find($request, $workspace, $type, $id);
         $item->forceDelete();
-        Inertia::flash('message', 'Đã xoá vĩnh viễn “'.($item->title ?? $item->name).'”');
+        Inertia::flash('message', __('Đã xoá vĩnh viễn “:name”', ['name' => $item->title ?? $item->name]));
 
         return back();
     }
@@ -60,7 +60,7 @@ class TrashController extends Controller
     {
         $workspace = $this->trashedWorkspace($request, $id);
         $workspace->restore();
-        Inertia::flash('message', "Đã khôi phục {$workspace->name}");
+        Inertia::flash('message', __('Đã khôi phục :name', ['name' => $workspace->name]));
 
         return redirect()->route('workspace', $workspace);
     }
@@ -69,7 +69,7 @@ class TrashController extends Controller
     {
         $workspace = $this->trashedWorkspace($request, $id);
         $workspace->forceDelete();
-        Inertia::flash('message', "Đã xoá vĩnh viễn {$workspace->name}");
+        Inertia::flash('message', __('Đã xoá vĩnh viễn :name', ['name' => $workspace->name]));
 
         return back();
     }

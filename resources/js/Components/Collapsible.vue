@@ -17,6 +17,6 @@ onBeforeUnmount(() => observer.disconnect());
         <div ref="box" class="overflow-hidden [--fold:144px]" :class="long && !open && 'max-h-(--fold) [mask-image:linear-gradient(#000_60%,transparent)]'" @focusin="open = true">
             <div ref="content" class="flow-root"><slot /></div>
         </div>
-        <button v-if="long" type="button" class="text-primary mt-1.5 text-[0.8125rem] font-medium underline-offset-4 hover:underline" :aria-expanded="open" @click.stop="open = !open">{{ open ? 'Thu gọn' : 'Xem thêm' }}</button>
+        <button v-if="long" type="button" class="text-primary mt-1.5 text-[0.8125rem] font-medium underline-offset-4 hover:underline" :aria-expanded="open" @click.stop="open = !open">{{ open ? $t('Thu gọn') : $t('Xem thêm') }}</button>
     </div>
 </template>

@@ -28,7 +28,7 @@ class AttachmentController extends Controller
         $request->validate(['file' => ['required', ...Attachment::rules()]]);
         $file = Attachment::upload($project->id, $request->file('file'), $request->user(), ['task_id' => $task->id]);
         $task->record($request->user(), 'files', null, $file->name);
-        Inertia::flash('message', "Đã đính kèm {$file->name}");
+        Inertia::flash('message', __('Đã đính kèm :name', ['name' => $file->name]));
 
         return back();
     }
@@ -57,7 +57,7 @@ class AttachmentController extends Controller
             Task::find($attachment->task_id)?->record($user, 'files', $attachment->name, null);
         }
         Attachment::purge(Attachment::whereKey($attachment->id));
-        Inertia::flash('message', "Đã xoá {$attachment->name}");
+        Inertia::flash('message', __('Đã xoá :name', ['name' => $attachment->name]));
 
         return back();
     }

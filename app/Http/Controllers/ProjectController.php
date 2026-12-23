@@ -27,7 +27,7 @@ class ProjectController extends Controller
             'is_private' => 'boolean',
             'folder_id' => ['nullable', Rule::exists('folders', 'id')->where('workspace_id', $workspace->id)],
         ]));
-        Inertia::flash('message', 'Đã tạo dự án');
+        Inertia::flash('message', __('Đã tạo dự án'));
 
         return redirect()->route('project', [$workspace, $project->key]);
     }
@@ -103,7 +103,7 @@ class ProjectController extends Controller
         ]);
         $data['description'] = RichText::clean($data['description'] ?? null);
         $project->update($data);
-        Inertia::flash('message', 'Đã lưu dự án');
+        Inertia::flash('message', __('Đã lưu dự án'));
 
         return back();
     }
@@ -112,7 +112,7 @@ class ProjectController extends Controller
     {
         Gate::authorize('manage', $project);
         $project->delete();
-        Inertia::flash('message', 'Đã chuyển dự án vào thùng rác');
+        Inertia::flash('message', __('Đã chuyển dự án vào thùng rác'));
 
         return redirect()->route('workspace', $workspace);
     }
@@ -122,9 +122,9 @@ class ProjectController extends Controller
         Gate::authorize('manage', $project);
         $role = $request->validate(['role' => ['required', Rule::in(Project::ROLES)]])['role'];
         $workspaceRole = $workspace->roleOf($user) ?? abort(404);
-        abort_if($workspaceRole === 'guest' && $role !== 'viewer', 422, 'Khách chỉ được xem và bình luận.');
+        abort_if($workspaceRole === 'guest' && $role !== 'viewer', 422, __('Khách chỉ được xem và bình luận.'));
         $project->members()->syncWithoutDetaching([$user->id => ['role' => $role]]);
-        Inertia::flash('message', 'Đã cập nhật người trong dự án');
+        Inertia::flash('message', __('Đã cập nhật người trong dự án'));
 
         return back();
     }
@@ -133,7 +133,7 @@ class ProjectController extends Controller
     {
         Gate::authorize('manage', $project);
         $project->members()->detach($user);
-        Inertia::flash('message', 'Đã xoá khỏi dự án');
+        Inertia::flash('message', __('Đã xoá khỏi dự án'));
 
         return back();
     }

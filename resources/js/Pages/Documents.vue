@@ -14,14 +14,14 @@ const create = () => router.post(base.value);
 </script>
 
 <template>
-    <Head :title="document?.title ?? `Tài liệu ${project.name}`" />
+    <Head :title="document?.title ?? $t('Tài liệu :name', { name: project.name })" />
     <ProjectHeader :project current="docs" />
     <div class="md:grid md:min-h-[calc(100dvh-8.75rem-1px)] lg:min-h-[calc(100dvh-6.5rem-3px)] md:grid-cols-[16rem_minmax(0,1fr)]">
         <!-- Điện thoại: hiện danh sách hoặc tài liệu, không hiện cả hai. -->
         <aside class="p-3 md:border-r" :class="{ 'max-md:hidden': document }">
             <div class="mb-1 flex h-9 items-center justify-between pl-2.5">
-                <h2>Tài liệu</h2>
-                <button v-if="canEdit" class="btn btn-ghost btn-sm btn-icon" aria-label="Tạo tài liệu" title="Tạo tài liệu" @click="create"><Plus /></button>
+                <h2>{{ $t('Tài liệu', { count: 2 }) }}</h2>
+                <button v-if="canEdit" class="btn btn-ghost btn-sm btn-icon" :aria-label="$t('Tạo tài liệu')" :title="$t('Tạo tài liệu')" @click="create"><Plus /></button>
             </div>
             <ul class="grid grid-cols-1 gap-0.5">
                 <li v-for="d in documents" :key="d.id">
@@ -34,14 +34,14 @@ const create = () => router.post(base.value);
         </aside>
 
         <div v-if="document" class="min-w-0">
-            <Link :href="base" class="text-muted-foreground flex items-center gap-1 px-4 pt-4 md:hidden"><ChevronLeft class="size-4" />Mọi tài liệu</Link>
+            <Link :href="base" class="text-muted-foreground flex items-center gap-1 px-4 pt-4 md:hidden"><ChevronLeft class="size-4" />{{ $t('Mọi tài liệu') }}</Link>
             <DocumentEditor :key="document.id" :document :url="`${base}/${document.id}`" :can-edit="canEdit" />
         </div>
         <div v-else class="flex flex-col items-center justify-center px-6 py-16 text-center" :class="{ 'max-md:hidden': documents.length }">
             <Icon name="document" class="text-muted-foreground size-9" />
-            <h2 class="mt-3">{{ documents.length ? 'Chọn một tài liệu để đọc' : 'Dự án chưa có tài liệu' }}</h2>
-            <p class="text-muted-foreground mt-1 max-w-sm">Ghi lại quy trình, biên bản họp hay yêu cầu để cả nhóm cùng xem và sửa.</p>
-            <button v-if="canEdit" class="btn btn-primary mt-5" @click="create"><Plus />Tạo tài liệu</button>
+            <h2 class="mt-3">{{ documents.length ? $t('Chọn một tài liệu để đọc') : $t('Dự án chưa có tài liệu') }}</h2>
+            <p class="text-muted-foreground mt-1 max-w-sm">{{ $t('Ghi lại quy trình, biên bản họp hay yêu cầu để cả nhóm cùng xem và sửa.') }}</p>
+            <button v-if="canEdit" class="btn btn-primary mt-5" @click="create"><Plus />{{ $t('Tạo tài liệu') }}</button>
         </div>
     </div>
 </template>

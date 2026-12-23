@@ -37,9 +37,9 @@ class PasswordController extends Controller
             $user->tokens()->delete();
         });
         if ($status !== Password::PASSWORD_RESET) {
-            throw ValidationException::withMessages(['email' => 'Liên kết không đúng hoặc đã hết hạn. Hãy yêu cầu liên kết mới.']);
+            throw ValidationException::withMessages(['email' => __('Liên kết không đúng hoặc đã hết hạn. Hãy yêu cầu liên kết mới.')]);
         }
-        Inertia::flash('message', 'Đã đặt mật khẩu mới, hãy đăng nhập');
+        Inertia::flash('message', __('Đã đặt mật khẩu mới, hãy đăng nhập'));
 
         return redirect('/login?email='.urlencode($data['email']));
     }
@@ -47,7 +47,7 @@ class PasswordController extends Controller
     public function verify(EmailVerificationRequest $request)
     {
         $request->fulfill();
-        Inertia::flash('message', 'Đã xác minh email');
+        Inertia::flash('message', __('Đã xác minh email'));
 
         return redirect('/');
     }
@@ -60,10 +60,10 @@ class PasswordController extends Controller
                 $user->sendEmailVerificationNotification();
             } catch (Throwable $e) {
                 report($e);
-                throw ValidationException::withMessages(['email' => 'Chưa gửi được thư. Hãy thử lại sau ít phút.']);
+                throw ValidationException::withMessages(['email' => __('Chưa gửi được thư. Hãy thử lại sau ít phút.')]);
             }
         }
-        Inertia::flash('message', "Đã gửi thư xác minh tới {$user->email}");
+        Inertia::flash('message', __('Đã gửi thư xác minh tới :email', ['email' => $user->email]));
 
         return back();
     }

@@ -17,6 +17,7 @@ import StatusChip from '../Components/StatusChip.vue';
 import TaskPanel from '../Components/TaskPanel.vue';
 import { view } from '../projectView';
 import { ask, day, find, isClosed, isOverdue, PRIORITIES, repeatLabel, STATUSES, toast, userOption } from '../lib';
+import { tr } from '../i18n';
 
 const RichText = defineAsyncComponent(() => import('../Components/RichText.vue'));
 
@@ -28,11 +29,11 @@ const canEdit = computed(() => props.project.role !== 'viewer');
 const search = ref('');
 const who = ref('all');
 const label = ref(0);
-const labelOptions = computed(() => [{ value: 0, label: 'Mọi nhãn' }, ...props.labels.map((l) => ({ value: l.id, label: l.name }))]);
+const labelOptions = computed(() => [{ value: 0, label: tr('Mọi nhãn') }, ...props.labels.map((l) => ({ value: l.id, label: l.name }))]);
 const people = computed(() => [
-    { value: 'all', label: 'Mọi người' },
-    { value: 'none', label: 'Chưa giao' },
-    ...props.assignable.map((u) => ({ ...userOption(u), label: u.id === page.props.user.id ? `${u.name} (tôi)` : u.name })),
+    { value: 'all', label: tr('Mọi người') },
+    { value: 'none', label: tr('Chưa giao') },
+    ...props.assignable.map((u) => ({ ...userOption(u), label: u.id === page.props.user.id ? tr(':name (tôi)', { name: u.name }) : u.name })),
 ]);
 
 const shown = computed(() => {
@@ -59,15 +60,15 @@ const done = computed(() => props.tasks.filter((t) => t.status === 'done').lengt
 const percent = computed(() => (total.value ? Math.round((done.value / total.value) * 100) : 0));
 
 const saved = (t, { assignees, labels, ...data }) => {
-    if (labels) return labels.length ? `Đã gắn nhãn ${labels.map((l) => l.name).join(', ')}` : 'Đã gỡ hết nhãn';
-    if ('repeat' in data) return data.repeat ? `Đã đặt lặp lại ${repeatLabel(data.repeat).toLowerCase()}` : 'Đã tắt lặp lại';
-    if (data.status && data.status !== t?.status) return `Đã chuyển sang “${find(STATUSES, data.status).label}”`;
-    if ('position' in data) return 'Đã sắp xếp lại';
-    if (data.priority) return data.priority === 'none' ? 'Đã bỏ ưu tiên' : `Đã đặt ưu tiên “${find(PRIORITIES, data.priority).label}”`;
-    if (assignees) return assignees.length ? `Đã giao cho ${assignees.map((u) => u.name).join(', ')}` : 'Đã bỏ người làm';
-    if ('due_date' in data) return data.due_date ? `Đã đặt hạn chót ${day(data.due_date)}` : 'Đã bỏ hạn chót';
-    if ('start_date' in data) return data.start_date ? `Đã đặt ngày bắt đầu ${day(data.start_date)}` : 'Đã bỏ ngày bắt đầu';
-    return 'Đã lưu thay đổi';
+    if (labels) return labels.length ? tr('Đã gắn nhãn :value', { value: labels.map((l) => l.name).join(', ') }) : tr('Đã gỡ hết nhãn');
+    if ('repeat' in data) return data.repeat ? tr('Đã đặt lặp lại :value', { value: repeatLabel(data.repeat).toLowerCase() }) : tr('Đã tắt lặp lại');
+    if (data.status && data.status !== t?.status) return tr('Đã chuyển sang “:value”', { value: find(STATUSES, data.status).label });
+    if ('position' in data) return tr('Đã sắp xếp lại');
+    if (data.priority) return data.priority === 'none' ? tr('Đã bỏ ưu tiên') : tr('Đã đặt ưu tiên “:value”', { value: find(PRIORITIES, data.priority).label });
+    if (assignees) return assignees.length ? tr('Đã giao cho :value', { value: assignees.map((u) => u.name).join(', ') }) : tr('Đã bỏ người làm');
+    if ('due_date' in data) return data.due_date ? tr('Đã đặt hạn chót :value', { value: day(data.due_date) }) : tr('Đã bỏ hạn chót');
+    if ('start_date' in data) return data.start_date ? tr('Đã đặt ngày bắt đầu :value', { value: day(data.start_date) }) : tr('Đã bỏ ngày bắt đầu');
+    return tr('Đã lưu thay đổi');
 };
 // Người làm và nhãn hiện ngay bằng cả đối tượng, nhưng gửi đi bằng id và tên.
 const patch = (number, { assignees, labels, ...data }, { close = false, onSuccess, ...options } = {}) => {
@@ -158,7 +159,7 @@ const create = () => {
     });
 };
 const cancelCreate = async () => {
-    if (Object.keys(edits.new).length && !(await ask('Bỏ việc đang tạo?', 'Nội dung vừa nhập sẽ mất.', 'Bỏ'))) return;
+    if (Object.keys(edits.new).length && !(await ask(tr('Bỏ việc đang tạo?'), tr('Nội dung vừa nhập sẽ mất.'), tr('Bỏ')))) return;
     creating.value = false;
     edits.new = {};
 };
@@ -195,7 +196,7 @@ const drop = (group, before) => {
     <!-- inert: khi popup mở, phím Tab và trình đọc màn hình bỏ qua danh sách phía sau. -->
     <div :inert="dialogOpen">
         <ProjectHeader :project current="tasks">
-            <div class="text-muted-foreground flex items-center gap-2 text-xs tabular-nums" role="img" :aria-label="`Đã xong ${done} trên ${total} việc`">
+            <div class="text-muted-foreground flex items-center gap-2 text-xs tabular-nums" role="img" :aria-label="$t('Đã xong :done trên :count việc', { done, count: total })">
                 <span class="bg-border h-1.5 w-16 overflow-hidden rounded-full"><span class="bg-success block h-full rounded-full" :style="{ width: `${percent}%` }" /></span>
                 {{ done }}/{{ total }}
             </div>
@@ -206,18 +207,18 @@ const drop = (group, before) => {
             <div class="flex flex-wrap items-center gap-2">
                 <div class="relative w-full sm:w-60">
                     <Search class="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" aria-hidden="true" />
-                    <input v-model="search" type="search" aria-label="Tìm việc" placeholder="Tìm việc" class="field pl-8.5" />
+                    <input v-model="search" type="search" :aria-label="$t('Tìm việc')" :placeholder="$t('Tìm việc')" class="field pl-8.5" />
                 </div>
-                <Picker v-model="who" label="Lọc theo người làm" :options="people" class="max-w-52" />
-                <Picker v-if="labels.length" v-model="label" label="Lọc theo nhãn" :options="labelOptions" class="max-w-44" />
-                <button v-if="canEdit" class="btn btn-primary ml-auto" @click="add('todo')"><Plus />Việc mới</button>
+                <Picker v-model="who" :label="$t('Lọc theo người làm')" :options="people" class="max-w-52" />
+                <Picker v-if="labels.length" v-model="label" :label="$t('Lọc theo nhãn')" :options="labelOptions" class="max-w-44" />
+                <button v-if="canEdit" class="btn btn-primary ml-auto" @click="add('todo')"><Plus />{{ $t('Việc mới') }}</button>
             </div>
 
             <div v-if="view === 'list'" class="@container mt-3">
                 <div aria-hidden="true" class="text-muted-foreground bg-background sticky top-22 z-5 hidden h-8 grid-cols-[2rem_4rem_minmax(0,1fr)_10rem_8rem_8rem] items-center gap-x-2 border-b pr-3 pl-6 text-xs @3xl:grid">
-                    <span /><span>Mã</span><span>Tên</span><span class="px-2">Người làm</span><span class="px-2">Hạn chót</span><span class="px-2">Ưu tiên</span>
+                    <span /><span>{{ $t('Mã') }}</span><span>{{ $t('Tên') }}</span><span class="px-2">{{ $t('Người làm') }}</span><span class="px-2">{{ $t('Hạn chót') }}</span><span class="px-2">{{ $t('Ưu tiên') }}</span>
                 </div>
-                <p v-if="!listGroups.length" class="text-muted-foreground py-14 text-center">{{ filtering ? 'Không có việc nào khớp bộ lọc.' : 'Dự án chưa có việc nào.' }}</p>
+                <p v-if="!listGroups.length" class="text-muted-foreground py-14 text-center">{{ filtering ? $t('Không có việc nào khớp bộ lọc.') : $t('Dự án chưa có việc nào.') }}</p>
                 <details v-for="g in listGroups" :key="g.status" class="group/section mt-4" :open="filtering || !folded.includes(g.status)" @toggle="filtering || fold(g.status, $event.target.open)">
                     <summary class="flex h-9 w-fit cursor-pointer list-none items-center gap-2 rounded-md pr-2 [&::-webkit-details-marker]:hidden">
                         <ChevronRight class="text-muted-foreground size-4 group-open/section:rotate-90" aria-hidden="true" />
@@ -229,14 +230,14 @@ const drop = (group, before) => {
                             v-for="t in g.items" :key="t.id"
                             class="hover:bg-muted/50 grid min-h-11 @3xl:min-h-9 @3xl:py-0.5 grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-x-2 border-b py-1 pr-3 pl-2 @3xl:grid-cols-[2rem_4rem_minmax(0,1fr)_10rem_8rem_8rem]" :class="{ 'bg-primary/8!': task?.id === t.id }"
                         >
-                            <InlineCell :label="`Trạng thái của ${t.title}: ${g.label}`" :disabled="!canEdit" class="[&>button]:size-8 [&>button]:justify-center [&>button]:p-0">
+                            <InlineCell :label="$t('Trạng thái của :title: :label', { title: t.title, label: g.label })" :disabled="!canEdit" class="[&>button]:size-8 [&>button]:justify-center [&>button]:p-0">
                                 <OptionIcon :option="g" />
-                                <template #editor="{ close: done }"><Picker default-open variant="icon" :label="`Trạng thái của ${t.title}`" :options="STATUSES" :model-value="t.status" @update:model-value="patch(t.number, { status: $event })" @close="done" /></template>
+                                <template #editor="{ close: done }"><Picker default-open variant="icon" :label="$t('Trạng thái của :title', { title: t.title })" :options="STATUSES" :model-value="t.status" @update:model-value="patch(t.number, { status: $event })" @close="done" /></template>
                             </InlineCell>
                             <span class="text-muted-foreground text-xs tabular-nums @max-3xl:hidden">{{ project.key }}-{{ t.number }}</span>
                             <Link :href="open(t)" preserve-state preserve-scroll class="min-w-0 py-1 break-words @3xl:py-0.5" :class="{ 'text-muted-foreground': isClosed(t) }">
-                                <span class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 @3xl:flex-nowrap"><span class="min-w-0 @3xl:line-clamp-1">{{ t.title }}</span><AlignLeft v-if="t.has_description" class="text-muted-foreground size-3.5 shrink-0" aria-label="Có mô tả" /><LabelChip v-for="l in t.labels.slice(0, 2)" :key="l.id" :label="l" class="@3xl:shrink-0" /><span v-if="t.labels.length > 2" class="text-muted-foreground shrink-0 text-xs" :title="t.labels.map((l) => l.name).join(', ')">+{{ t.labels.length - 2 }}</span></span>
-                                <span v-if="t.parent" class="text-muted-foreground block truncate text-xs">Thuộc {{ t.parent.title }}</span>
+                                <span class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 @3xl:flex-nowrap"><span class="min-w-0 @3xl:line-clamp-1">{{ t.title }}</span><AlignLeft v-if="t.has_description" class="text-muted-foreground size-3.5 shrink-0" :aria-label="$t('Có mô tả')" /><LabelChip v-for="l in t.labels.slice(0, 2)" :key="l.id" :label="l" class="@3xl:shrink-0" /><span v-if="t.labels.length > 2" class="text-muted-foreground shrink-0 text-xs" :title="t.labels.map((l) => l.name).join(', ')">+{{ t.labels.length - 2 }}</span></span>
+                                <span v-if="t.parent" class="text-muted-foreground block truncate text-xs">{{ $t('Thuộc :title', { title: t.parent.title }) }}</span>
                                 <!-- Khung hẹp: gom thông tin phụ thành một dòng dưới tên. -->
                                 <span class="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-3 text-xs @3xl:hidden">
                                     <span class="tabular-nums">{{ project.key }}-{{ t.number }}</span>
@@ -245,23 +246,23 @@ const drop = (group, before) => {
                                 </span>
                             </Link>
                             <AvatarStack v-if="t.assignees.length" :users="t.assignees" class="@3xl:hidden" />
-                            <InlineCell :label="`Người làm ${t.title}: ${t.assignees.map((u) => u.name).join(', ') || 'chưa giao'}`" :disabled="!canEdit" class="@max-3xl:hidden">
+                            <InlineCell :label="$t('Người làm :title: :value', { title: t.title, value: t.assignees.map((u) => u.name).join(', ') || $t('chưa giao') })" :disabled="!canEdit" class="@max-3xl:hidden">
                                 <template v-if="t.assignees.length"><AvatarStack :users="t.assignees" /><span v-if="t.assignees.length === 1" class="truncate">{{ t.assignees[0].name }}</span></template>
                                 <Icon v-else name="userAdd" class="empty text-muted-foreground size-4 opacity-60" />
                                 <template #editor="{ close: done }"><AssigneePicker default-open :users="assignable" :assignees="t.assignees" @save="assign(t, $event)" @close="done" /></template>
                             </InlineCell>
-                            <InlineCell :label="`Hạn chót của ${t.title}: ${day(t.due_date) || 'chưa đặt'}${isOverdue(t) ? ', quá hạn' : ''}`" :disabled="!canEdit" class="@max-3xl:hidden">
+                            <InlineCell :label="$t('Hạn chót của :title: :value:late', { title: t.title, value: day(t.due_date) || $t('chưa đặt'), late: isOverdue(t) ? $t(', quá hạn') : '' })" :disabled="!canEdit" class="@max-3xl:hidden">
                                 <span v-if="t.due_date" class="tabular-nums" :class="isOverdue(t) ? 'text-destructive font-medium' : 'text-muted-foreground'">{{ day(t.due_date) }}</span>
                                 <Icon v-else name="calendarAdd" class="empty text-muted-foreground size-4 opacity-60" />
-                                <template #editor="{ close: done }"><DatePicker default-open label="Hạn chót" :overdue="isOverdue(t)" :model-value="t.due_date?.slice(0, 10) ?? null" @update:model-value="patch(t.number, { due_date: $event })" @close="done" /></template>
+                                <template #editor="{ close: done }"><DatePicker default-open :label="$t('Hạn chót')" :overdue="isOverdue(t)" :model-value="t.due_date?.slice(0, 10) ?? null" @update:model-value="patch(t.number, { due_date: $event })" @close="done" /></template>
                             </InlineCell>
-                            <InlineCell :label="`Ưu tiên của ${t.title}: ${find(PRIORITIES, t.priority).label}`" :disabled="!canEdit" class="@max-3xl:hidden">
+                            <InlineCell :label="$t('Ưu tiên của :title: :value', { title: t.title, value: find(PRIORITIES, t.priority).label })" :disabled="!canEdit" class="@max-3xl:hidden">
                                 <OptionIcon :option="find(PRIORITIES, t.priority)" :class="t.priority === 'none' && 'empty opacity-60'" /><template v-if="t.priority !== 'none'">{{ find(PRIORITIES, t.priority).label }}</template>
-                                <template #editor="{ close: done }"><Picker default-open variant="ghost" label="Ưu tiên" :options="PRIORITIES" :model-value="t.priority" @update:model-value="patch(t.number, { priority: $event })" @close="done" /></template>
+                                <template #editor="{ close: done }"><Picker default-open variant="ghost" :label="$t('Ưu tiên')" :options="PRIORITIES" :model-value="t.priority" @update:model-value="patch(t.number, { priority: $event })" @close="done" /></template>
                             </InlineCell>
                         </li>
                         <li v-if="canEdit && !isClosed(g)">
-                            <button class="text-muted-foreground hover:bg-muted/50 hover:text-foreground flex h-9 w-full items-center gap-2 rounded-md pl-4 text-[0.8125rem] pointer-coarse:h-11" :aria-label="`Thêm việc vào ${g.label}`" @click="add(g.status)"><Plus class="size-4" aria-hidden="true" />Thêm việc</button>
+                            <button class="text-muted-foreground hover:bg-muted/50 hover:text-foreground flex h-9 w-full items-center gap-2 rounded-md pl-4 text-[0.8125rem] pointer-coarse:h-11" :aria-label="$t('Thêm việc vào :label', { label: g.label })" @click="add(g.status)"><Plus class="size-4" aria-hidden="true" />{{ $t('Thêm việc') }}</button>
                         </li>
                     </ul>
                 </details>
@@ -295,7 +296,7 @@ const drop = (group, before) => {
                             </Link>
                         </li>
                         <li v-if="canEdit && !isClosed(g)" key="add">
-                            <button class="text-muted-foreground hover:bg-muted hover:text-foreground flex h-9 w-full items-center gap-2 rounded-lg px-2 transition-colors pointer-coarse:h-11" :aria-label="`Thêm việc vào ${g.label}`" @click="add(g.status)"><Plus class="size-4 shrink-0" aria-hidden="true" />Thêm việc</button>
+                            <button class="text-muted-foreground hover:bg-muted hover:text-foreground flex h-9 w-full items-center gap-2 rounded-lg px-2 transition-colors pointer-coarse:h-11" :aria-label="$t('Thêm việc vào :label', { label: g.label })" @click="add(g.status)"><Plus class="size-4 shrink-0" aria-hidden="true" />{{ $t('Thêm việc') }}</button>
                         </li>
                     </ul>
                 </section>

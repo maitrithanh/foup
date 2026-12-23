@@ -42,7 +42,7 @@ class Document extends Model
             'editor_id' => $editor->id,
         ]);
         if (! $saved) {
-            throw ValidationException::withMessages(['version' => 'Người khác vừa sửa tài liệu này.']);
+            throw ValidationException::withMessages(['version' => __('Người khác vừa sửa tài liệu này.')]);
         }
     }
 }

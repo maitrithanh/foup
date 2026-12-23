@@ -10,6 +10,7 @@ import SwitchField from '../Components/SwitchField.vue';
 import WorkspaceIcon from '../Components/WorkspaceIcon.vue';
 import { FOLDER_COLORS } from '../folderIcons';
 import { ask, drawingIndex, toast } from '../lib';
+import { tr } from '../i18n';
 
 defineProps({ mcpEnabled: Boolean, labels: Array });
 const page = usePage();
@@ -30,44 +31,44 @@ const renameLabel = (l, input) => {
     else if (name !== l.name) saveLabel(l, { name });
 };
 const removeLabel = async (l) =>
-    (await ask(`Xoá nhãn “${l.name}”?`, 'Nhãn được gỡ khỏi mọi việc. Các việc vẫn còn.', 'Xoá nhãn')) && router.delete(`${base.value}/labels/${l.id}`, { preserveScroll: true });
+    (await ask(tr('Xoá nhãn “:name”?', { name: l.name }), tr('Nhãn được gỡ khỏi mọi việc. Các việc vẫn còn.'), tr('Xoá nhãn'))) && router.delete(`${base.value}/labels/${l.id}`, { preserveScroll: true });
 const removal = useForm({ confirm: '' });
 </script>
 
 <template>
     <SettingsTabs />
     <div class="px-4 md:px-6">
-        <SettingSection title="Workspace" hint="Tên và icon mọi thành viên nhìn thấy.">
+        <SettingSection title="Workspace" :hint="$t('Tên và icon mọi thành viên nhìn thấy.')">
             <div class="flex flex-wrap items-center gap-4">
                 <WorkspaceIcon :workspace="ws" class="size-14!" />
-                <DrawingPicker kind="workspaces" label="Chọn icon workspace" upload :current="ws.icon?.includes('/') ? null : drawingIndex(ws.icon ?? ws.id)" @pick="saveIcon({ drawing: $event })" @file="saveIcon({ file: $event })">Đổi icon</DrawingPicker>
-                <p class="text-muted-foreground">Ảnh vuông PNG, JPG, WebP tối đa 2 MB.</p>
+                <DrawingPicker kind="workspaces" :label="$t('Chọn icon workspace')" upload :current="ws.icon?.includes('/') ? null : drawingIndex(ws.icon ?? ws.id)" @pick="saveIcon({ drawing: $event })" @file="saveIcon({ file: $event })">{{ $t('Đổi icon') }}</DrawingPicker>
+                <p class="text-muted-foreground">{{ $t('Ảnh vuông PNG, JPG, WebP tối đa 2 MB.') }}</p>
             </div>
             <p v-if="icon.errors.file || icon.errors.drawing" role="alert" class="text-destructive">{{ icon.errors.file || icon.errors.drawing }}</p>
             <form class="flex items-end gap-2" @submit.prevent="general.put(base, { preserveScroll: true })">
-                <Field v-model="general.name" label="Tên workspace" placeholder="Tên công ty hoặc nhóm" required maxlength="80" class="w-full max-w-sm" :error="general.errors.name" />
-                <button class="btn btn-primary" :disabled="general.processing">Lưu tên</button>
+                <Field v-model="general.name" :label="$t('Tên workspace')" :placeholder="$t('Tên công ty hoặc nhóm')" required maxlength="80" class="w-full max-w-sm" :error="general.errors.name" />
+                <button class="btn btn-primary" :disabled="general.processing">{{ $t('Lưu tên') }}</button>
             </form>
         </SettingSection>
 
-        <SettingSection title="Nhãn" hint="Dùng chung cho mọi dự án. Tạo nhãn mới ngay trong một việc.">
+        <SettingSection :title="$t('Nhãn')" :hint="$t('Dùng chung cho mọi dự án. Tạo nhãn mới ngay trong một việc.')">
             <ul v-if="labels.length" class="divide-y rounded-lg border">
                 <li v-for="l in labels" :key="l.id" class="flex items-center gap-2 p-2">
-                    <Picker variant="icon" :label="`Màu của ${l.name}`" :options="colors" :model-value="l.color" @update:model-value="saveLabel(l, { color: $event })" />
-                    <input :value="l.name" :aria-label="`Tên nhãn ${l.name}`" placeholder="Tên nhãn" maxlength="40" class="field h-8 min-w-0 flex-1" @change="renameLabel(l, $event.target)" @keydown.enter.prevent="$event.target.blur()" />
-                    <button class="btn btn-danger btn-sm" :aria-label="`Xoá nhãn ${l.name}`" @click="removeLabel(l)">Xoá</button>
+                    <Picker variant="icon" :label="$t('Màu của :name', { name: l.name })" :options="colors" :model-value="l.color" @update:model-value="saveLabel(l, { color: $event })" />
+                    <input :value="l.name" :aria-label="$t('Tên nhãn :name', { name: l.name })" :placeholder="$t('Tên nhãn')" maxlength="40" class="field h-8 min-w-0 flex-1" @change="renameLabel(l, $event.target)" @keydown.enter.prevent="$event.target.blur()" />
+                    <button class="btn btn-danger btn-sm" :aria-label="$t('Xoá nhãn :name', { name: l.name })" @click="removeLabel(l)">{{ $t('Xoá') }}</button>
                 </li>
             </ul>
-            <p v-else class="text-muted-foreground">Chưa có nhãn nào.</p>
+            <p v-else class="text-muted-foreground">{{ $t('Chưa có nhãn nào.') }}</p>
         </SettingSection>
 
-        <SettingSection title="Kết nối AI (MCP)" hint="Khi bật, nội dung mà thành viên cho công cụ AI đọc sẽ được gửi tới nhà cung cấp AI họ dùng.">
-            <SwitchField :model-value="mcpEnabled" label="Cho phép kết nối vào workspace này" hint="Mỗi người dùng mã riêng và giữ nguyên quyền của mình." @update:model-value="setMcp" />
+        <SettingSection :title="$t('Kết nối AI (MCP)')" :hint="$t('Khi bật, nội dung mà thành viên cho công cụ AI đọc sẽ được gửi tới nhà cung cấp AI họ dùng.')">
+            <SwitchField :model-value="mcpEnabled" :label="$t('Cho phép kết nối vào workspace này')" :hint="$t('Mỗi người dùng mã riêng và giữ nguyên quyền của mình.')" @update:model-value="setMcp" />
         </SettingSection>
 
-        <SettingSection v-if="isOwner" as="form" title="Xoá workspace" hint="Workspace biến mất với mọi người. Bạn khôi phục được trong 30 ngày, ở trang Tạo workspace." @submit.prevent="removal.delete(base)">
-            <Field v-model="removal.confirm" :label="`Nhập “${ws.name}” để xác nhận`" :placeholder="ws.name" class="max-w-sm" :error="removal.errors.confirm" autocomplete="off" />
-            <button class="btn btn-destructive justify-self-start" :disabled="removal.confirm !== ws.name || removal.processing">Xoá workspace</button>
+        <SettingSection v-if="isOwner" as="form" :title="$t('Xoá workspace')" :hint="$t('Workspace biến mất với mọi người. Bạn khôi phục được trong 30 ngày, ở trang Tạo workspace.')" @submit.prevent="removal.delete(base)">
+            <Field v-model="removal.confirm" :label="$t('Nhập “:name” để xác nhận', { name: ws.name })" :placeholder="ws.name" class="max-w-sm" :error="removal.errors.confirm" autocomplete="off" />
+            <button class="btn btn-destructive justify-self-start" :disabled="removal.confirm !== ws.name || removal.processing">{{ $t('Xoá workspace') }}</button>
         </SettingSection>
     </div>
 </template>

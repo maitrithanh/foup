@@ -30,8 +30,8 @@ class DocumentController extends Controller
     public function store(Request $request, Workspace $workspace, Project $project)
     {
         Gate::authorize('contribute', $project);
-        $document = $project->addDocument($request->user(), 'Tài liệu chưa đặt tên');
-        Inertia::flash('message', 'Đã tạo tài liệu');
+        $document = $project->addDocument($request->user(), __('Tài liệu chưa đặt tên'));
+        Inertia::flash('message', __('Đã tạo tài liệu'));
 
         return redirect()->route('document', [$workspace, $project->key, $document]);
     }
@@ -49,7 +49,7 @@ class DocumentController extends Controller
         Gate::authorize('contribute', $project);
         abort_unless($this->canDelete($document, $project, $request), 403);
         $document->delete();
-        Inertia::flash('message', 'Đã chuyển tài liệu vào thùng rác');
+        Inertia::flash('message', __('Đã chuyển tài liệu vào thùng rác'));
 
         return redirect()->route('document', [$workspace, $project->key]);
     }

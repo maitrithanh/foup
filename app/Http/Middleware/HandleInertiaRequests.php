@@ -15,6 +15,12 @@ class HandleInertiaRequests extends Middleware
 {
     protected $rootView = 'app';
 
+    /** Đổi ngôn ngữ cũng tính là bản mới, để Inertia tải lại cả trang với đúng bản dịch. */
+    public function version(Request $request): ?string
+    {
+        return parent::version($request).app()->getLocale();
+    }
+
     public function share(Request $request): array
     {
         return [

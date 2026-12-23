@@ -2,6 +2,7 @@ import { createInertiaApp, router } from '@inertiajs/vue3';
 import { createApp, h } from 'vue';
 import AppLayout from './Components/AppLayout.vue';
 import Toaster from './Components/Toaster.vue';
+import { tr } from './i18n';
 
 const bare = ['Auth', 'Password', 'Invite', 'Error', 'WorkspaceCreate'];
 
@@ -24,9 +25,10 @@ createInertiaApp({
         if (!bare.includes(name)) page.layout ??= AppLayout;
         return page;
     },
-    setup: ({ el, App, props, plugin }) =>
-        createApp({ render: () => [h(App, props), h(Toaster)] })
-            .use(plugin)
-            .mount(el),
+    setup: ({ el, App, props, plugin }) => {
+        const app = createApp({ render: () => [h(App, props), h(Toaster)] }).use(plugin);
+        app.config.globalProperties.$t = tr;
+        app.mount(el);
+    },
     progress: { color: '#1a5ce0' },
 });

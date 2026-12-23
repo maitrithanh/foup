@@ -29,7 +29,7 @@ class TaskController extends Controller
             $request->only('description', 'priority', 'assignee_ids', 'labels', 'repeat', 'start_date', 'due_date'),
             $request->user(),
         ));
-        Inertia::flash('message', 'Đã thêm việc');
+        Inertia::flash('message', __('Đã thêm việc'));
 
         return back();
     }
@@ -38,7 +38,7 @@ class TaskController extends Controller
     {
         Gate::authorize('contribute', $project);
         if ($next = $project->updateTask($task, $request->all(), $request->user())) {
-            Inertia::flash('message', "Đã tạo lượt kế tiếp, hạn {$next->due_date->format('j/n/Y')}");
+            Inertia::flash('message', __('Đã tạo lượt kế tiếp, hạn :date', ['date' => $next->due_date->format(__('j/n/Y'))]));
         }
 
         // Thông báo do Project.vue tạo, vì ở đó có sẵn nhãn của trạng thái và ưu tiên.
@@ -50,7 +50,7 @@ class TaskController extends Controller
         Gate::authorize('contribute', $project);
         abort_unless($task->creator_id === $request->user()->id || Gate::allows('manage', $project), 403);
         $task->delete();
-        Inertia::flash('message', 'Đã chuyển việc vào thùng rác');
+        Inertia::flash('message', __('Đã chuyển việc vào thùng rác'));
 
         return redirect()->route('project', [$workspace, $project->key]);
     }
@@ -59,7 +59,7 @@ class TaskController extends Controller
     {
         Gate::authorize('view', $project);
         $task->addComment($request->user(), $request->only('body'), $request->file('files') ?? []);
-        Inertia::flash('message', 'Đã gửi bình luận');
+        Inertia::flash('message', __('Đã gửi bình luận'));
 
         return back();
     }
@@ -69,7 +69,7 @@ class TaskController extends Controller
         Gate::authorize('view', $project);
         abort_unless($comment->user_id === $request->user()->id || Gate::allows('manage', $project), 403);
         $comment->delete();
-        Inertia::flash('message', 'Đã xoá bình luận');
+        Inertia::flash('message', __('Đã xoá bình luận'));
 
         return back();
     }

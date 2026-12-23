@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Collection;
@@ -15,7 +16,7 @@ use Laravel\Sanctum\HasApiTokens;
 
 #[Fillable(['name', 'email', 'password', 'avatar'])]
 #[Hidden(['password', 'remember_token', 'pivot'])]
-class User extends Authenticatable implements MustVerifyEmail
+class User extends Authenticatable implements HasLocalePreference, MustVerifyEmail
 {
     /** Số hình vẽ có sẵn cho avatar và icon workspace; khớp với DRAWINGS trong lib.js. */
     public const DRAWINGS = 16;
@@ -23,7 +24,7 @@ class User extends Authenticatable implements MustVerifyEmail
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, Notifiable;
 
-    protected $attributes = ['is_admin' => false, 'locked_at' => null, 'avatar' => null];
+    protected $attributes = ['is_admin' => false, 'locked_at' => null, 'avatar' => null, 'locale' => null];
 
     protected function casts(): array
     {
@@ -53,6 +54,12 @@ class User extends Authenticatable implements MustVerifyEmail
     public function lastWorkspace(?int $id): ?Workspace
     {
         return $this->workspaces()->orderByRaw('workspaces.id = ? desc', [$id ?? 0])->orderBy('name')->first();
+    }
+
+    /** Thư gửi cho người này dùng ngôn ngữ họ đã chọn. */
+    public function preferredLocale(): ?string
+    {
+        return $this->locale;
     }
 
     public function workspaces(): BelongsToMany

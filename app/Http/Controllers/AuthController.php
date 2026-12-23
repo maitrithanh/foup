@@ -24,7 +24,7 @@ class AuthController extends Controller
             throw ValidationException::withMessages(['email' => __('auth.failed')]);
         }
         $request->session()->regenerate();
-        Inertia::flash('message', "Chào {$request->user()->name}");
+        Inertia::flash('message', __('Chào :name', ['name' => $request->user()->name]));
 
         return redirect()->intended('/');
     }
@@ -39,13 +39,14 @@ class AuthController extends Controller
         // Tắt đăng ký tự do thì chỉ người đầu tiên và người đang được mời tạo được tài khoản.
         if (! config('app.registration') && User::exists()
             && ! Invitation::where('email', $data['email'])->whereHas('workspace')->where('expires_at', '>', now())->exists()) {
-            throw ValidationException::withMessages(['email' => 'Máy chủ này chỉ nhận người được mời. Hãy nhờ quản trị workspace mời đúng email này.']);
+            throw ValidationException::withMessages(['email' => __('Máy chủ này chỉ nhận người được mời. Hãy nhờ quản trị workspace mời đúng email này.')]);
         }
         $user = User::create($data);
+        $user->forceFill(['locale' => $request->cookie('locale') ? app()->getLocale() : null])->save();
         Auth::login($user);
         $request->session()->regenerate();
         defer(fn () => $user->sendEmailVerificationNotification());
-        Inertia::flash('message', 'Đã tạo tài khoản');
+        Inertia::flash('message', __('Đã tạo tài khoản'));
 
         return redirect()->intended('/');
     }
@@ -57,14 +58,14 @@ class AuthController extends Controller
         // Kể cả workspace đang ở thùng rác: không ai khác khôi phục được nó.
         $owned = $user->workspaces()->withTrashed()->wherePivot('role', 'owner')->pluck('name');
         if ($owned->isNotEmpty()) {
-            throw ValidationException::withMessages(['password' => "Bạn còn sở hữu {$owned->join(', ')}. Hãy chuyển quyền sở hữu hoặc xoá hẳn trước."]);
+            throw ValidationException::withMessages(['password' => __('Bạn còn sở hữu :names. Hãy chuyển quyền sở hữu hoặc xoá hẳn trước.', ['names' => $owned->join(', ')])]);
         }
         Auth::logout();
         $user->tokens()->delete();
         $user->delete();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
-        Inertia::flash('message', 'Đã xoá tài khoản');
+        Inertia::flash('message', __('Đã xoá tài khoản'));
 
         return redirect('/login');
     }
@@ -74,7 +75,7 @@ class AuthController extends Controller
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
-        Inertia::flash('message', 'Đã đăng xuất');
+        Inertia::flash('message', __('Đã đăng xuất'));
 
         return redirect('/login');
     }
@@ -102,7 +103,7 @@ class AuthController extends Controller
         $newEmail && defer(fn () => $user->sendEmailVerificationNotification());
         // AuthenticateSession so hash này; cập nhật để phiên hiện tại không bị đăng xuất.
         Auth::login($user);
-        Inertia::flash('message', 'Đã lưu tài khoản');
+        Inertia::flash('message', __('Đã lưu tài khoản'));
 
         return back();
     }

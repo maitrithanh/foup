@@ -8,6 +8,7 @@ use App\Models\ClickUpList;
 use App\Models\ClickUpTask;
 use App\Models\Project;
 use App\Models\Task;
+use App\Models\User;
 use App\Support\ClickUp;
 use App\Support\ClickUpException;
 use App\Support\RichText;
@@ -50,6 +51,8 @@ class SyncClickUp implements ShouldQueue
         if (! $connection?->token || ! $connection->workspace) {
             return;
         }
+        // Tiến độ và lỗi hiện cho người đã kết nối, nên theo ngôn ngữ của họ.
+        app()->setLocale(User::find($connection->user_id)?->locale ?? config('app.locale'));
         $this->clickup = $connection;
         $this->api = $connection->client();
         $this->members = $connection->workspace->members()->get()->mapWithKeys(fn ($u) => [Str::lower($u->email) => $u->id]);
@@ -57,7 +60,7 @@ class SyncClickUp implements ShouldQueue
         try {
             $lists = $connection->lists()->where('enabled', true)->orderBy('id')->get();
             foreach ($lists as $i => $list) {
-                $this->progress(sprintf('Danh sách %d/%d: %s', $i + 1, $lists->count(), $list->name));
+                $this->progress(__('Danh sách :done/:count: :name', ['done' => $i + 1, 'count' => $lists->count(), 'name' => $list->name]));
                 $this->syncList($list);
             }
             $this->assignPending();
@@ -67,7 +70,7 @@ class SyncClickUp implements ShouldQueue
         } catch (Throwable $e) {
             $known = $e instanceof ClickUpException;
             $known || report($e);
-            $connection->update(['status' => 'failed', 'message' => $known ? Str::limit($e->getMessage(), 250) : 'Có lỗi khi đồng bộ. Phần đã nhập vẫn còn, hãy chạy lại để làm tiếp.']);
+            $connection->update(['status' => 'failed', 'message' => $known ? Str::limit($e->getMessage(), 250) : __('Có lỗi khi đồng bộ. Phần đã nhập vẫn còn, hãy chạy lại để làm tiếp.')]);
         }
     }
 
@@ -75,7 +78,7 @@ class SyncClickUp implements ShouldQueue
     private function progress(string $message): void
     {
         if (! ClickUpConnection::whereKey($this->connectionId)->whereNotNull('token')->exists()) {
-            throw new ClickUpException('Đã ngắt kết nối.');
+            throw new ClickUpException(__('Đã ngắt kết nối.'));
         }
         $this->clickup->update(['message' => Str::limit($message, 250), 'heartbeat_at' => now()]);
     }
@@ -105,13 +108,13 @@ class SyncClickUp implements ShouldQueue
                 'date_updated_gt' => $list->watermark ?: null,
             ], fn ($v) => $v !== null), self::RETRIES);
             $tasks->push(...$data['tasks'] ?? []);
-            $this->progress("{$list->name}: đã tải {$tasks->count()} việc");
+            $this->progress(__(':name: đã tải :count việc', ['name' => $list->name, 'count' => $tasks->count()]));
         } while (! ($data['last_page'] ?? true) && count($data['tasks'] ?? []) && ++$page);
 
         $order = fn (array $t) => [empty($t['parent']) ? 0 : 1, (int) $t['date_created']];
         $sorted = $tasks->unique('id')->sort(fn ($a, $b) => $order($a) <=> $order($b))->values();
         foreach ($sorted as $i => $task) {
-            $i % 25 || $this->progress("{$list->name}: {$i}/{$sorted->count()} việc");
+            $i % 25 || $this->progress(__(':name: :done/:count việc', ['name' => $list->name, 'done' => $i, 'count' => $sorted->count()]));
             $this->importTask($list, $project, $task);
         }
         $list->update(['watermark' => max($list->watermark, (int) $tasks->max(fn ($t) => (int) $t['date_updated'])), 'synced_at' => now()]);
@@ -152,7 +155,7 @@ class SyncClickUp implements ShouldQueue
 
         DB::transaction(function () use ($list, $project, $data, $link, $updated, $people, $start, $due) {
             $task = $link?->task;
-            $title = Str::limit(trim($data['name']) ?: 'Không có tên', 252);
+            $title = Str::limit(trim($data['name']) ?: __('Không có tên'), 252);
             if (! $task) {
                 $task = $project->addTask(null, ['title' => $title, 'parent_id' => $this->parentId($project, $data)]);
                 $task->creator_id = $this->memberId($data['creator'] ?? null);
@@ -261,7 +264,7 @@ class SyncClickUp implements ShouldQueue
         $query = $this->clickup->tasks()->where('comments_pending', true)->whereNotNull('task_id');
         $total = $query->count();
         foreach ($query->lazyById(100)->values() as $i => $link) {
-            $i % 5 || $this->progress("Bình luận: {$i}/{$total} việc");
+            $i % 5 || $this->progress(__('Bình luận: :done/:count việc', ['done' => $i, 'count' => $total]));
             $new = $this->comments($link->clickup_id)
                 ->filter(fn ($c) => (int) $c['date'] > $link->comments_until && trim($c['comment_text'] ?? '') !== '')
                 ->sortBy(fn ($c) => (int) $c['date'])->values();
@@ -292,7 +295,7 @@ class SyncClickUp implements ShouldQueue
         $query = $this->clickup->tasks()->where('files_pending', true)->whereHas('task.project')->with('task.project.workspace');
         $total = $query->count();
         foreach ($query->lazyById(100)->values() as $i => $link) {
-            $i % 5 || $this->progress("Tệp và nhãn: {$i}/{$total} việc");
+            $i % 5 || $this->progress(__('Tệp và nhãn: :done/:count việc', ['done' => $i, 'count' => $total]));
             $data = $this->api->get("task/{$link->clickup_id}", [], self::RETRIES);
             $names = array_map(fn ($tag) => Str::limit((string) ($tag['name'] ?? ''), 37), $data['tags'] ?? []);
             $link->task->labels()->syncWithoutDetaching($link->task->project->labelIds($names));
@@ -312,21 +315,21 @@ class SyncClickUp implements ShouldQueue
             // Địa chỉ đến từ bên ngoài: chỉ tải từ máy chủ tệp của ClickUp, không theo chuyển hướng, không gửi kèm mã API.
             $host = (string) parse_url($url, PHP_URL_HOST);
             if (parse_url($url, PHP_URL_SCHEME) !== 'https' || ! Str::endsWith($host, ['.clickup-attachments.com', '.clickup.com'])) {
-                throw new RuntimeException("địa chỉ lạ: {$host}");
+                throw new RuntimeException("unexpected host: {$host}");
             }
             if ((int) ($file['size'] ?? 0) > Attachment::MAX_BYTES) {
-                throw new RuntimeException('quá lớn');
+                throw new RuntimeException('too large');
             }
-            $tooBig = fn ($expected, $received) => max($expected, $received) > Attachment::MAX_BYTES && throw new RuntimeException('quá lớn');
+            $tooBig = fn ($expected, $received) => max($expected, $received) > Attachment::MAX_BYTES && throw new RuntimeException('too large');
             $body = Http::timeout(120)->withoutRedirecting()->withOptions(['progress' => $tooBig])->get($url)->throw()->body();
             Storage::disk('local')->put($path, $body);
             Attachment::create([
                 'project_id' => $task->project_id, 'task_id' => $task->id, 'clickup_id' => $file['id'], 'path' => $path,
-                'name' => Str::limit((string) ($file['title'] ?? 'tệp'), 200, ''), 'size' => strlen($body),
+                'name' => Str::limit((string) ($file['title'] ?? __('tệp')), 200, ''), 'size' => strlen($body),
                 'mime' => Storage::disk('local')->mimeType($path) ?: 'application/octet-stream',
             ]);
         } catch (Throwable $e) {
-            Log::warning("ClickUp: bỏ qua tệp {$file['id']} của việc {$task->id}: ".Str::limit($e->getMessage(), 200));
+            Log::warning("ClickUp: skipped file {$file['id']} of task {$task->id}: ".Str::limit($e->getMessage(), 200));
         }
     }
 

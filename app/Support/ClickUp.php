@@ -25,15 +25,15 @@ class ClickUp
                 return $response->json() ?? [];
             }
             if ($response?->status() === 401) {
-                throw new ClickUpException('ClickUp không nhận mã này. Hãy tạo mã mới rồi kết nối lại.');
+                throw new ClickUpException(__('ClickUp không nhận mã này. Hãy tạo mã mới rồi kết nối lại.'));
             }
             if ($response && $response->status() !== 429 && $response->status() < 500) {
-                throw new ClickUpException("ClickUp từ chối yêu cầu (mã lỗi {$response->status()}). Có thể danh sách đã bị xoá hoặc mã không còn quyền xem.");
+                throw new ClickUpException(__('ClickUp từ chối yêu cầu (mã lỗi :status). Có thể danh sách đã bị xoá hoặc mã không còn quyền xem.', ['status' => $response->status()]));
             }
             if ($attempt >= $retries) {
                 throw new ClickUpException($response?->status() === 429
-                    ? 'ClickUp đang giới hạn số lần gọi. Hãy thử lại sau một phút.'
-                    : 'Không gọi được ClickUp. Hãy thử lại sau.');
+                    ? __('ClickUp đang giới hạn số lần gọi. Hãy thử lại sau một phút.')
+                    : __('Không gọi được ClickUp. Hãy thử lại sau.'));
             }
             $wait = $response?->status() === 429 ? (int) $response->header('X-RateLimit-Reset') - time() + 1 : 2 ** $attempt;
             Sleep::for(max(1, min($wait, 61)))->seconds();

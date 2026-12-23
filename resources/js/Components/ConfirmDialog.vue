@@ -23,7 +23,7 @@ const answer = (yes) => {
                 <AlertDialogTitle class="mt-4 text-lg font-semibold text-balance break-words">{{ confirmation.title }}</AlertDialogTitle>
                 <AlertDialogDescription class="text-muted-foreground mt-1.5 text-balance">{{ confirmation.description }}</AlertDialogDescription>
                 <div class="mt-6 grid grid-cols-2 gap-2">
-                    <AlertDialogCancel class="btn btn-outline h-10">Huỷ</AlertDialogCancel>
+                    <AlertDialogCancel class="btn btn-outline h-10">{{ $t('Huỷ') }}</AlertDialogCancel>
                     <!-- Nút thường: AlertDialogAction đóng hộp thoại (tức là trả lời "không") trước khi nhận cú bấm. -->
                     <button class="btn h-10" :class="confirmation.danger ? 'btn-destructive' : 'btn-primary'" @click="answer(true)">{{ confirmation.action }}</button>
                 </div>

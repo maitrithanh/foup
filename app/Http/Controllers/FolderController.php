@@ -45,7 +45,7 @@ class FolderController extends Controller
         if ($old !== $icon) {
             IconUpload::delete($old);
         }
-        Inertia::flash('message', $folder->wasRecentlyCreated ? 'Đã tạo thư mục' : 'Đã lưu thư mục');
+        Inertia::flash('message', $folder->wasRecentlyCreated ? __('Đã tạo thư mục') : __('Đã lưu thư mục'));
 
         return back();
     }
@@ -61,7 +61,7 @@ class FolderController extends Controller
             return $count;
         });
         IconUpload::delete($folder->icon);
-        Inertia::flash('message', $count ? "Đã xoá thư mục và chuyển {$count} dự án vào thùng rác" : 'Đã xoá thư mục');
+        Inertia::flash('message', $count ? __('Đã xoá thư mục và chuyển :count dự án vào thùng rác', ['count' => $count]) : __('Đã xoá thư mục'));
 
         // Trang đang mở có thể thuộc một dự án vừa xoá.
         return $count ? redirect()->route('workspace', $workspace) : back();

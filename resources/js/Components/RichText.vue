@@ -10,6 +10,7 @@ import { Marked } from 'marked';
 import { usePage } from '@inertiajs/vue3';
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { toast, uploadFile } from '../lib';
+import { tr } from '../i18n';
 
 /**
  * Soạn thảo và hiển thị rich text (HTML). Phát `change` mỗi lần gõ và `save` khi rời ô nếu có sửa.
@@ -124,16 +125,16 @@ const addFiles = async (files) => {
 };
 const chain = () => editor.value.chain().focus();
 const tools = [
-    [Bold, 'Đậm', 'bold', () => chain().toggleBold().run()],
-    [Italic, 'Nghiêng', 'italic', () => chain().toggleItalic().run()],
-    [Strikethrough, 'Gạch ngang', 'strike', () => chain().toggleStrike().run()],
-    [Heading1, 'Tiêu đề lớn', ['heading', { level: 1 }], () => chain().toggleHeading({ level: 1 }).run()],
-    [Heading2, 'Tiêu đề nhỏ', ['heading', { level: 2 }], () => chain().toggleHeading({ level: 2 }).run()],
-    [List, 'Danh sách', 'bulletList', () => chain().toggleBulletList().run()],
-    [ListOrdered, 'Danh sách số', 'orderedList', () => chain().toggleOrderedList().run()],
-    [Quote, 'Trích dẫn', 'blockquote', () => chain().toggleBlockquote().run()],
-    [Code, 'Khối mã', 'codeBlock', () => chain().toggleCodeBlock().run()],
-    [Minus, 'Đường kẻ', null, () => chain().setHorizontalRule().run()],
+    [Bold, tr('Đậm'), 'bold', () => chain().toggleBold().run()],
+    [Italic, tr('Nghiêng'), 'italic', () => chain().toggleItalic().run()],
+    [Strikethrough, tr('Gạch ngang'), 'strike', () => chain().toggleStrike().run()],
+    [Heading1, tr('Tiêu đề lớn'), ['heading', { level: 1 }], () => chain().toggleHeading({ level: 1 }).run()],
+    [Heading2, tr('Tiêu đề nhỏ'), ['heading', { level: 2 }], () => chain().toggleHeading({ level: 2 }).run()],
+    [List, tr('Danh sách'), 'bulletList', () => chain().toggleBulletList().run()],
+    [ListOrdered, tr('Danh sách số'), 'orderedList', () => chain().toggleOrderedList().run()],
+    [Quote, tr('Trích dẫn'), 'blockquote', () => chain().toggleBlockquote().run()],
+    [Code, tr('Khối mã'), 'codeBlock', () => chain().toggleCodeBlock().run()],
+    [Minus, tr('Đường kẻ'), null, () => chain().setHorizontalRule().run()],
 ].map(([icon, label, active, run]) => ({ icon, label, active: active && [active].flat(), run }));
 
 const toggleSource = () => {
@@ -168,19 +169,19 @@ const applyLink = () => {
 <template>
     <div :class="editable && !plain && 'focus-within:border-ring focus-within:ring-ring/30 rounded-lg border transition-[border-color,box-shadow] focus-within:ring-3'">
         <!-- mousedown.prevent: bấm nút không làm mất vùng đang chọn. -->
-        <div v-if="editable && editor" role="toolbar" aria-label="Định dạng" class="flex flex-wrap gap-0.5 border-b p-1" :class="plain && 'bg-background sticky top-26 z-[5] -mx-1 mb-4 sm:top-28 lg:top-14'" @mousedown.prevent>
+        <div v-if="editable && editor" role="toolbar" :aria-label="$t('Định dạng')" class="flex flex-wrap gap-0.5 border-b p-1" :class="plain && 'bg-background sticky top-26 z-[5] -mx-1 mb-4 sm:top-28 lg:top-14'" @mousedown.prevent>
             <button v-for="t in tools" :key="t.label" type="button" class="rt-tool" :class="{ 'is-active': t.active && editor.isActive(...t.active) }" :aria-pressed="t.active ? editor.isActive(...t.active) : null" :aria-label="t.label" :title="t.label" :disabled="source !== null" @click="t.run"><component :is="t.icon" /></button>
-            <button type="button" class="rt-tool" :class="{ 'is-active': editor.isActive('link') }" aria-label="Liên kết" title="Liên kết" :aria-expanded="linking" :disabled="source !== null" @click="openLink"><LinkIcon /></button>
-            <label v-if="upload" class="rt-tool cursor-pointer" title="Chèn ảnh hoặc tệp" @mousedown.stop><ImagePlus /><input type="file" multiple class="sr-only" aria-label="Chèn ảnh hoặc tệp" :disabled="source !== null" @change="addFiles($event.target.files); $event.target.value = ''" /></label>
-            <span v-if="uploading" role="status" class="text-muted-foreground self-center px-1 text-xs">Đang tải lên…</span>
-            <button type="button" class="rt-tool ml-auto w-auto! px-2 text-xs font-medium" :class="{ 'is-active': source !== null }" :aria-pressed="source !== null" title="Xem và sửa bằng mã Markdown" @click="toggleSource">Markdown</button>
+            <button type="button" class="rt-tool" :class="{ 'is-active': editor.isActive('link') }" :aria-label="$t('Liên kết')" :title="$t('Liên kết')" :aria-expanded="linking" :disabled="source !== null" @click="openLink"><LinkIcon /></button>
+            <label v-if="upload" class="rt-tool cursor-pointer" :title="$t('Chèn ảnh hoặc tệp')" @mousedown.stop><ImagePlus /><input type="file" multiple class="sr-only" :aria-label="$t('Chèn ảnh hoặc tệp')" :disabled="source !== null" @change="addFiles($event.target.files); $event.target.value = ''" /></label>
+            <span v-if="uploading" role="status" class="text-muted-foreground self-center px-1 text-xs">{{ $t('Đang tải lên…') }}</span>
+            <button type="button" class="rt-tool ml-auto w-auto! px-2 text-xs font-medium" :class="{ 'is-active': source !== null }" :aria-pressed="source !== null" :title="$t('Xem và sửa bằng mã Markdown')" @click="toggleSource">Markdown</button>
         </div>
         <div v-if="linking" class="flex gap-2 border-b p-2">
-            <input ref="linkInput" v-model="href" aria-label="Địa chỉ liên kết" placeholder="https://" class="field h-8" @keydown.enter.prevent="applyLink" @keydown.esc.stop.prevent="linking = false" />
-            <button type="button" class="btn btn-outline btn-sm" @click="applyLink">{{ href.trim() ? 'Gắn' : 'Bỏ liên kết' }}</button>
+            <input ref="linkInput" v-model="href" :aria-label="$t('Địa chỉ liên kết')" placeholder="https://" class="field h-8" @keydown.enter.prevent="applyLink" @keydown.esc.stop.prevent="linking = false" />
+            <button type="button" class="btn btn-outline btn-sm" @click="applyLink">{{ href.trim() ? $t('Gắn') : $t('Bỏ liên kết') }}</button>
         </div>
         <textarea
-            v-if="source !== null" :value="source" :aria-label="`${label} dạng Markdown`" placeholder="# Tiêu đề, **đậm**, - danh sách" spellcheck="false"
+            v-if="source !== null" :value="source" :aria-label="$t(':label dạng Markdown', { label })" :placeholder="$t('# Tiêu đề, **đậm**, - danh sách')" spellcheck="false"
             class="field-sizing-content block min-h-28 w-full resize-none bg-transparent font-mono text-[0.8125rem] leading-relaxed outline-none" :class="!plain && 'px-3 py-2.5'"
             @input="editSource($event.target.value)" @blur="flush"
         />

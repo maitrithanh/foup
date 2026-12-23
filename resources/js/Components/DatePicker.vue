@@ -4,6 +4,7 @@ import { Calendar, ChevronLeft, ChevronRight } from '@lucide/vue';
 import { CalendarCell, CalendarCellTrigger, CalendarGrid, CalendarGridBody, CalendarGridHead, CalendarGridRow, CalendarHeadCell, CalendarHeader, CalendarHeading, CalendarNext, CalendarPrev, CalendarRoot, PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui';
 import { ref, watch } from 'vue';
 import { day } from '../lib';
+import { lang } from '../i18n';
 
 const props = defineProps({ label: String, disabled: Boolean, overdue: Boolean, defaultOpen: Boolean });
 const emit = defineEmits(['close']);
@@ -18,20 +19,20 @@ const pick = (value) => {
 
 <template>
     <PopoverRoot v-model:open="open">
-        <PopoverTrigger :disabled class="btn btn-ghost btn-sm font-normal disabled:opacity-100" :aria-label="`${label}: ${day(model) || 'chưa đặt'}`">
+        <PopoverTrigger :disabled class="btn btn-ghost btn-sm font-normal disabled:opacity-100" :aria-label="`${label}: ${day(model) || $t('chưa đặt')}`">
             <Calendar aria-hidden="true" />
-            <span :class="overdue ? 'text-destructive font-medium' : model && 'text-foreground'">{{ day(model) || 'Chưa đặt' }}</span>
+            <span :class="overdue ? 'text-destructive font-medium' : model && 'text-foreground'">{{ day(model) || $t('Chưa đặt') }}</span>
         </PopoverTrigger>
         <PopoverPortal>
             <PopoverContent align="start" :side-offset="4" class="menu p-3">
                 <CalendarRoot
-                    v-slot="{ weekDays, grid }" locale="vi" :week-starts-on="1" fixed-weeks initial-focus :calendar-label="label"
+                    v-slot="{ weekDays, grid }" :locale="lang" :week-starts-on="1" fixed-weeks initial-focus :calendar-label="label"
                     :model-value="model ? parseDate(model) : undefined" @update:model-value="pick($event?.toString() ?? null)"
                 >
                     <CalendarHeader class="mb-2 flex items-center justify-between">
-                        <CalendarPrev class="btn btn-ghost btn-sm btn-icon" aria-label="Tháng trước"><ChevronLeft /></CalendarPrev>
+                        <CalendarPrev class="btn btn-ghost btn-sm btn-icon" :aria-label="$t('Tháng trước')"><ChevronLeft /></CalendarPrev>
                         <CalendarHeading class="text-sm font-medium first-letter:uppercase" />
-                        <CalendarNext class="btn btn-ghost btn-sm btn-icon" aria-label="Tháng sau"><ChevronRight /></CalendarNext>
+                        <CalendarNext class="btn btn-ghost btn-sm btn-icon" :aria-label="$t('Tháng sau')"><ChevronRight /></CalendarNext>
                     </CalendarHeader>
                     <CalendarGrid v-for="month in grid" :key="month.value.toString()">
                         <CalendarGridHead>
@@ -49,7 +50,7 @@ const pick = (value) => {
                         </CalendarGridBody>
                     </CalendarGrid>
                 </CalendarRoot>
-                <button v-if="model" class="btn btn-ghost btn-sm mt-2 w-full" @click="pick(null)">Bỏ ngày</button>
+                <button v-if="model" class="btn btn-ghost btn-sm mt-2 w-full" @click="pick(null)">{{ $t('Bỏ ngày') }}</button>
             </PopoverContent>
         </PopoverPortal>
     </PopoverRoot>

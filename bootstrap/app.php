@@ -3,6 +3,7 @@
 use App\Http\Middleware\EnsureActive;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\SecurityHeaders;
+use App\Http\Middleware\SetLocale;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -19,9 +20,12 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->append(SecurityHeaders::class);
+        // Trang lỗi không đi qua middleware giải mã, nên cookie ngôn ngữ để nguyên chữ.
+        $middleware->encryptCookies(except: ['locale']);
         $middleware->web(append: [
             AuthenticateSession::class,
             EnsureActive::class,
+            SetLocale::class,
             HandleInertiaRequests::class,
         ]);
     })
@@ -33,9 +37,10 @@ return Application::configure(basePath: dirname(__DIR__))
             if ($request->is('mcp')) {
                 return $response;
             }
+            SetLocale::apply($request);
             $status = $response->getStatusCode();
             if ($status === 419) {
-                return back()->withErrors(['session' => 'Phiên làm việc đã hết hạn, hãy thử lại.']);
+                return back()->withErrors(['session' => __('Phiên làm việc đã hết hạn, hãy thử lại.')]);
             }
             if (in_array($status, [403, 404, 429]) || (in_array($status, [500, 503]) && ! config('app.debug'))) {
                 return Inertia::render('Error', ['status' => $status])->toResponse($request)->setStatusCode($status);

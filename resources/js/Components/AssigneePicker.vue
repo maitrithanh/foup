@@ -27,12 +27,12 @@ const toggle = (open) => {
 <template>
     <SelectRoot multiple :default-open="defaultOpen" :model-value="selected" :disabled @update:model-value="draft = $event" @update:open="toggle">
         <SelectTrigger
-            :aria-label="`Người làm: ${shown.map((u) => u.name).join(', ') || 'Chưa giao'}`"
+            :aria-label="$t('Người làm: :value', { value: shown.map((u) => u.name).join(', ') || $t('Chưa giao') })"
             class="btn btn-ghost btn-sm text-foreground h-auto! min-h-8 max-w-full py-1 font-normal disabled:opacity-100"
         >
             <template v-if="shown.length === 1"><Avatar :user="shown[0]" /><span class="truncate">{{ shown[0].name }}</span></template>
-            <template v-else-if="shown.length"><AvatarStack :users="shown" /><span>{{ shown.length }} người</span></template>
-            <span v-else class="text-muted-foreground">Chưa giao</span>
+            <template v-else-if="shown.length"><AvatarStack :users="shown" /><span>{{ $t(':count người', { count: shown.length }) }}</span></template>
+            <span v-else class="text-muted-foreground">{{ $t('Chưa giao') }}</span>
         </SelectTrigger>
         <SelectPortal>
             <SelectContent position="popper" :side-offset="4" align="start" class="menu">

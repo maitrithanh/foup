@@ -34,19 +34,19 @@ const change = (open) => {
 
 <template>
     <PopoverRoot @update:open="change">
-        <PopoverTrigger :disabled :aria-label="`Nhãn: ${chosen.map((l) => l.name).join(', ') || 'chưa có'}`" class="btn btn-ghost btn-sm text-foreground h-auto! min-h-8 max-w-full flex-wrap justify-start gap-1 py-1 font-normal disabled:opacity-100">
+        <PopoverTrigger :disabled :aria-label="$t('Nhãn: :value', { value: chosen.map((l) => l.name).join(', ') || $t('chưa có') })" class="btn btn-ghost btn-sm text-foreground h-auto! min-h-8 max-w-full flex-wrap justify-start gap-1 py-1 font-normal disabled:opacity-100">
             <LabelChip v-for="l in chosen" :key="l.name" :label="l" />
-            <span v-if="!chosen.length" class="text-muted-foreground">Chưa có</span>
+            <span v-if="!chosen.length" class="text-muted-foreground">{{ $t('Chưa có') }}</span>
         </PopoverTrigger>
         <PopoverPortal>
             <PopoverContent align="start" :side-offset="4" class="menu w-60">
-                <input v-model="query" aria-label="Tìm hoặc tạo nhãn" placeholder="Tìm hoặc tạo nhãn" maxlength="40" class="field mb-1 h-8" @keydown.enter.prevent="enter" />
-                <div class="max-h-60 overflow-y-auto" role="group" aria-label="Nhãn">
+                <input v-model="query" :aria-label="$t('Tìm hoặc tạo nhãn')" :placeholder="$t('Tìm hoặc tạo nhãn')" maxlength="40" class="field mb-1 h-8" @keydown.enter.prevent="enter" />
+                <div class="max-h-60 overflow-y-auto" role="group" :aria-label="$t('Nhãn')">
                     <button v-for="l in shown" :key="l.name" type="button" role="checkbox" :aria-checked="has(l)" class="menu-item hover:bg-muted focus-visible:bg-muted" @click="toggle(l)">
                         <span class="size-2.5 shrink-0 rounded-full" :class="FOLDER_COLORS[l.color][1]" /><span class="min-w-0 flex-1 truncate text-left">{{ l.name }}</span><Check v-if="has(l)" />
                     </button>
-                    <button v-if="fresh" type="button" class="menu-item hover:bg-muted focus-visible:bg-muted" @click="create"><Plus /><span class="truncate">Tạo “{{ query.trim() }}”</span></button>
-                    <p v-else-if="!shown.length" class="text-muted-foreground px-2 py-1.5">Gõ tên để tạo nhãn đầu tiên.</p>
+                    <button v-if="fresh" type="button" class="menu-item hover:bg-muted focus-visible:bg-muted" @click="create"><Plus /><span class="truncate">{{ $t('Tạo “:value”', { value: query.trim() }) }}</span></button>
+                    <p v-else-if="!shown.length" class="text-muted-foreground px-2 py-1.5">{{ $t('Gõ tên để tạo nhãn đầu tiên.') }}</p>
                 </div>
             </PopoverContent>
         </PopoverPortal>

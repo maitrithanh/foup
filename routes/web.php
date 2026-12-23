@@ -13,9 +13,11 @@ use App\Http\Controllers\SearchController;
 use App\Http\Controllers\TaskController;
 use App\Http\Controllers\TrashController;
 use App\Http\Controllers\WorkspaceController;
+use App\Http\Middleware\SetLocale;
 use App\Models\InboxItem;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
 Route::middleware('guest')->group(function () {
@@ -30,6 +32,15 @@ Route::middleware('guest')->group(function () {
         Route::post('/register', [AuthController::class, 'register']);
     });
 });
+
+Route::post('/locale', function (Request $request) {
+    $locale = $request->validate(['locale' => ['required', Rule::in(SetLocale::LOCALES)]])['locale'];
+    $request->user()?->forceFill(['locale' => $locale])->save();
+    app()->setLocale($locale);
+    Inertia::flash('message', __('Đã chuyển sang tiếng Việt'));
+
+    return back()->withCookie(cookie()->forever('locale', $locale));
+})->middleware('throttle:30,1');
 
 // Khách xem được để biết ai mời trước khi đăng ký.
 Route::get('/invites/{token}', [WorkspaceController::class, 'showInvite'])->middleware('throttle:60,1')->name('invite');
@@ -47,7 +58,7 @@ Route::middleware('auth')->group(function () {
 
     Route::post('/inbox/read', function (Request $request) {
         InboxItem::where('user_id', $request->user()->id)->whereNull('read_at')->update(['read_at' => now()]);
-        Inertia::flash('message', 'Đã đánh dấu đọc hết');
+        Inertia::flash('message', __('Đã đánh dấu đọc hết'));
 
         return back();
     });

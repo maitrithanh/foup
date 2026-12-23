@@ -1,6 +1,6 @@
 {{-- Bố cục bảng và style tại chỗ, vì nhiều ứng dụng mail (nhất là Outlook) bỏ qua CSS hiện đại. --}}
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="{{ app()->getLocale() }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -67,7 +67,7 @@
                         @foreach ($outroLines as $line)
                             <p class="soft" style="{{ $font }} margin: 22px 0 0; font-size: 14px; line-height: 21px; color: #5b6785;">{{ $line }}</p>
                         @endforeach
-                        <p class="soft line" style="{{ $font }} margin: 24px 0 0; padding-top: 18px; border-top: 1px solid #e3eaf8; font-size: 13px; line-height: 20px; color: #5b6785;">Không bấm được nút? Chép địa chỉ này vào trình duyệt:<br><a class="link" href="{{ $actionUrl }}" style="color: #1a5ce0; text-decoration: none; word-break: break-all;">{{ $actionUrl }}</a></p>
+                        <p class="soft line" style="{{ $font }} margin: 24px 0 0; padding-top: 18px; border-top: 1px solid #e3eaf8; font-size: 13px; line-height: 20px; color: #5b6785;">{{ __('Không bấm được nút? Chép địa chỉ này vào trình duyệt:') }}<br><a class="link" href="{{ $actionUrl }}" style="color: #1a5ce0; text-decoration: none; word-break: break-all;">{{ $actionUrl }}</a></p>
                     </td>
                 </tr>
             </table>

@@ -1,0 +1,31 @@
+<?php
+
+return [
+    'array' => 'This value is not valid.',
+    'between' => 'This value is not valid.',
+    'boolean' => 'This value is not valid.',
+    'current_password' => 'The current password is wrong.',
+    'date_format' => 'This date is not valid.',
+    'distinct' => 'This value is duplicated.',
+    'email' => 'Enter a valid email address.',
+    'exists' => 'The selected item does not exist.',
+    'image' => 'Choose an image.',
+    'in' => 'This value is not valid.',
+    'integer' => 'This value is not valid.',
+    'max' => ['string' => 'Use at most :max characters.', 'file' => 'Images can be up to 2 MB.'],
+    'mimes' => 'Only PNG, JPG or WebP images are accepted.',
+    'min' => ['string' => 'Use at least :min characters.'],
+    'numeric' => 'Enter a number.',
+    'present' => 'Some data is missing.',
+    'regex' => 'The format is not valid.',
+    'required' => 'This field is required.',
+    'required_without' => 'Choose a picture.',
+    'required_with' => 'Enter your current password.',
+    'string' => 'This value is not valid.',
+    'uploaded' => 'The image could not be uploaded. The limit is 2 MB.',
+    'unique' => 'This value is already in use.',
+    'custom' => [
+        'confirm' => ['in' => 'The name does not match.'],
+        'key' => ['regex' => 'Use 2 to 6 letters or digits, starting with a letter.'],
+    ],
+];

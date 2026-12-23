@@ -46,7 +46,7 @@ class AdminController extends Controller
             $user->locked_at = $data['locked'] ? now() : null;
         }
         $user->save();
-        Inertia::flash('message', 'Đã cập nhật tài khoản');
+        Inertia::flash('message', __('Đã cập nhật tài khoản'));
 
         return back();
     }

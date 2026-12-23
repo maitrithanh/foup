@@ -10,6 +10,7 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/) và [Semantic Vers
 - Tài liệu trong dự án, tìm kiếm toàn workspace, hộp thư, thùng rác 30 ngày.
 - Workspace, thư mục, dự án chung và riêng tư, phân quyền hai lớp, lời mời qua email hoặc liên kết.
 - Kết nối AI qua MCP và đồng bộ một chiều từ ClickUp.
+- Giao diện, thư và thông báo lỗi bằng tiếng Anh. Mỗi người tự chọn ngôn ngữ; `APP_LOCALE` là mặc định của máy chủ.
 - Tự xoá tài khoản trong trang Tài khoản.
 - `REGISTRATION_ENABLED=false` để chỉ người được mời tạo được tài khoản.
 - `TRUSTED_PROXIES` để chạy sau reverse proxy có HTTPS.

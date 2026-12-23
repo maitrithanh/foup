@@ -131,7 +131,7 @@ class Project extends Model
         $before = $task->only(self::TRACKED);
         $task->fill(Arr::except($data, ['assignee_ids', 'labels']));
         if ($task->isDirty(['start_date', 'due_date']) && $task->start_date && $task->due_date && $task->start_date->gt($task->due_date)) {
-            throw ValidationException::withMessages(['due_date' => 'Hạn chót phải sau ngày bắt đầu.']);
+            throw ValidationException::withMessages(['due_date' => __('Hạn chót phải sau ngày bắt đầu.')]);
         }
 
         return DB::transaction(function () use ($task, $data, $actor, $before) {
