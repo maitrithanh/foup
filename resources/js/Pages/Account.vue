@@ -12,14 +12,16 @@ import { ask, drawingIndex, toast } from '../lib';
 import { tr } from '../i18n';
 
 const page = usePage();
-const { id, name, email, avatar } = page.props.user;
-const form = useForm({ name, email, avatar, current_password: '' });
+const { name, email } = page.props.user;
+const form = useForm({ name, email, current_password: '' });
+const avatar = useForm({});
+const saveAvatar = (data) => avatar.transform(() => data).post('/account/avatar', { preserveScroll: true });
 const newEmail = computed(() => form.email.trim().toLowerCase() !== page.props.user.email.toLowerCase());
 const resend = () => router.post('/email/verify', {}, { preserveScroll: true, onError: (e) => toast(Object.values(e)[0], 'error') });
 const secret = useForm({ password: '', current_password: '' });
 const savePassword = () =>
     // Gửi kèm thông tin đang lưu, không phải phần đang sửa dở ở ô bên cạnh.
-    secret.transform((d) => ({ name: page.props.user.name, email: page.props.user.email, avatar: page.props.user.avatar, ...d }))
+    secret.transform((d) => ({ name: page.props.user.name, email: page.props.user.email, ...d }))
         .put('/account', { preserveScroll: true, onSuccess: () => secret.reset() });
 const removal = useForm({ password: '' });
 const destroy = async () => (await ask(tr('Xoá hẳn tài khoản của bạn?'), tr('Bạn sẽ rời mọi workspace và không khôi phục được.'), tr('Xoá tài khoản'))) && removal.delete('/account', { preserveScroll: true, onError: () => removal.reset() });
@@ -30,9 +32,11 @@ const destroy = async () => (await ask(tr('Xoá hẳn tài khoản của bạn?'
     <div class="px-4 md:px-6">
         <SettingSection as="form" :title="$t('Hồ sơ')" :hint="$t('Tên và ảnh mọi người thấy, cùng email bạn dùng để đăng nhập.')" @submit.prevent="form.put('/account', { preserveScroll: true, onSuccess: () => form.reset('current_password') })">
             <div class="flex items-center gap-4">
-                <Avatar :user="{ id, avatar: form.avatar }" class="size-16!" />
-                <DrawingPicker kind="avatars" :label="$t('Chọn ảnh đại diện')" :current="drawingIndex(form.avatar ?? id)" @pick="form.avatar = $event">{{ $t('Đổi ảnh đại diện') }}</DrawingPicker>
+                <Avatar :user="page.props.user" class="size-16!" />
+                <DrawingPicker kind="avatars" :label="$t('Chọn ảnh đại diện')" :current="page.props.user.avatar?.includes('/') ? null : drawingIndex(page.props.user.avatar ?? page.props.user.id)" @pick="saveAvatar({ drawing: $event })" @file="saveAvatar({ file: $event })">{{ $t('Đổi ảnh đại diện') }}</DrawingPicker>
+                <p class="text-muted-foreground max-sm:hidden">{{ $t('Ảnh PNG, JPG hoặc WebP, tự cắt vuông ở giữa.') }}</p>
             </div>
+            <p v-if="avatar.errors.file || avatar.errors.drawing" role="alert" class="text-destructive">{{ avatar.errors.file || avatar.errors.drawing }}</p>
             <div class="grid gap-5 lg:grid-cols-2">
                 <Field v-model="form.name" :label="$t('Tên')" :placeholder="$t('Nguyễn Văn A')" required maxlength="255" autocomplete="name" :error="form.errors.name" />
                 <Field v-model="form.email" :label="$t('Email')" :placeholder="$t('ban@congty.vn')" type="email" required autocomplete="email" :error="form.errors.email" />

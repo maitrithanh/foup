@@ -54,6 +54,7 @@ Route::middleware('auth')->group(function () {
 
     Route::inertia('/account', 'Account');
     Route::put('/account', [AuthController::class, 'updateAccount']);
+    Route::post('/account/avatar', [AuthController::class, 'updateAvatar']);
     Route::delete('/account', [AuthController::class, 'destroyAccount'])->middleware('throttle:10,1');
 
     Route::post('/inbox/read', function (Request $request) {

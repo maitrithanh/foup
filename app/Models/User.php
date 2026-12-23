@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\IconUpload;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Contracts\Translation\HasLocalePreference;
@@ -25,6 +26,11 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
     use HasApiTokens, HasFactory, Notifiable;
 
     protected $attributes = ['is_admin' => false, 'locked_at' => null, 'avatar' => null, 'locale' => null];
+
+    protected static function booted(): void
+    {
+        static::deleted(fn (User $user) => IconUpload::delete($user->avatar));
+    }
 
     protected function casts(): array
     {

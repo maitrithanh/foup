@@ -3,11 +3,29 @@ import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka
 import { ref } from 'vue';
 import { drawing, DRAWINGS } from '../lib';
 
-/** Chọn một hình vẽ có sẵn; khi `upload` bật thì tải được ảnh riêng. Nút mở đặt trong slot. */
-defineProps({ kind: String, current: Number, upload: Boolean, label: String });
+/** Chọn một hình vẽ có sẵn, hoặc tải ảnh riêng. Nút mở đặt trong slot. */
+defineProps({ kind: String, current: Number, label: String });
 const emit = defineEmits(['pick', 'file']);
 const open = ref(false);
 const input = ref();
+// Cắt vuông ở giữa và thu nhỏ ngay trên máy: ảnh chụp điện thoại vài MB vẫn gửi được, và vị trí chụp ghi trong ảnh không bị công khai.
+const SIZE = 512;
+const square = async (file) => {
+    try {
+        const image = await createImageBitmap(file);
+        const side = Math.min(image.width, image.height);
+        const canvas = Object.assign(document.createElement('canvas'), { width: Math.min(side, SIZE), height: Math.min(side, SIZE) });
+        canvas.getContext('2d').drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, canvas.width, canvas.height);
+        return await new Promise((resolve) => canvas.toBlob((blob) => resolve(blob ?? file), 'image/webp', 0.9));
+    } catch {
+        return file; // không phải ảnh đọc được: để máy chủ báo lỗi
+    }
+};
+const upload = async (event) => {
+    const [file] = event.target.files;
+    event.target.value = '';
+    if (file) done('file', await square(file));
+};
 const done = (event, value) => {
     open.value = false;
     emit(event, value);
@@ -25,10 +43,8 @@ const done = (event, value) => {
                         :aria-label="$t('Hình :n', { n })" :aria-pressed="n === current" @click="done('pick', n)"
                     ><img :src="drawing(kind, n)" alt="" class="size-11 rounded-full object-cover" /></button>
                 </div>
-                <template v-if="upload">
-                    <button type="button" class="btn btn-ghost btn-sm mt-2 w-full" @click="input.click()">{{ $t('Tải ảnh lên') }}</button>
-                    <input ref="input" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" @change="$event.target.files[0] && done('file', $event.target.files[0])" />
-                </template>
+                <button type="button" class="btn btn-outline btn-sm mt-2 w-full" @click="input.click()">{{ $t('Tải ảnh lên') }}</button>
+                <input ref="input" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" @change="upload" />
             </PopoverContent>
         </PopoverPortal>
     </PopoverRoot>

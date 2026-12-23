@@ -41,8 +41,8 @@ const removal = useForm({ confirm: '' });
         <SettingSection title="Workspace" :hint="$t('Tên và icon mọi thành viên nhìn thấy.')">
             <div class="flex flex-wrap items-center gap-4">
                 <WorkspaceIcon :workspace="ws" class="size-14!" />
-                <DrawingPicker kind="workspaces" :label="$t('Chọn icon workspace')" upload :current="ws.icon?.includes('/') ? null : drawingIndex(ws.icon ?? ws.id)" @pick="saveIcon({ drawing: $event })" @file="saveIcon({ file: $event })">{{ $t('Đổi icon') }}</DrawingPicker>
-                <p class="text-muted-foreground">{{ $t('Ảnh vuông PNG, JPG, WebP tối đa 2 MB.') }}</p>
+                <DrawingPicker kind="workspaces" :label="$t('Chọn icon workspace')" :current="ws.icon?.includes('/') ? null : drawingIndex(ws.icon ?? ws.id)" @pick="saveIcon({ drawing: $event })" @file="saveIcon({ file: $event })">{{ $t('Đổi icon') }}</DrawingPicker>
+                <p class="text-muted-foreground">{{ $t('Ảnh PNG, JPG hoặc WebP, tự cắt vuông ở giữa.') }}</p>
             </div>
             <p v-if="icon.errors.file || icon.errors.drawing" role="alert" class="text-destructive">{{ icon.errors.file || icon.errors.drawing }}</p>
             <form class="flex items-end gap-2" @submit.prevent="general.put(base, { preserveScroll: true })">

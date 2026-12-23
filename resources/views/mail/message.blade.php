@@ -37,7 +37,7 @@
                     <td style="padding: 0 4px 18px;">
                         <table role="presentation" cellpadding="0" cellspacing="0">
                             <tr>
-                                <td><img src="{{ $message->embed(public_path('brand/foup-liquid-favicon.png')) }}" width="32" height="32" alt="" style="display: block; border: 0;"></td>
+                                <td><img src="{{ $message->embed(public_path('brand/foup-ribbon-v2-favicon.png')) }}" width="32" height="32" alt="" style="display: block; border: 0;"></td>
                                 <td class="strong" style="{{ $font }} padding-left: 10px; font-size: 18px; font-weight: 600; color: #0f1a33;">{{ config('app.name') }}</td>
                             </tr>
                         </table>

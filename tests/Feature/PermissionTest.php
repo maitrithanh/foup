@@ -203,6 +203,29 @@ class PermissionTest extends TestCase
         Storage::disk('public')->assertMissing($path);
     }
 
+    public function test_avatar_can_be_a_drawing_or_a_safe_upload(): void
+    {
+        Storage::fake('public');
+        $user = $this->u['member'];
+        $this->actingAs($user)->post('/account/avatar', ['drawing' => 5])->assertSessionHasNoErrors();
+        $this->assertSame('5', $user->fresh()->avatar);
+        $svg = UploadedFile::fake()->createWithContent('x.svg', '<svg xmlns="http://www.w3.org/2000/svg"/>');
+        $this->post('/account/avatar', ['file' => $svg])->assertSessionHasErrors('file');
+
+        $upload = function () use ($user) {
+            $this->post('/account/avatar', ['file' => UploadedFile::fake()->image('a.png', 64, 64)])->assertSessionHasNoErrors();
+
+            return $user->fresh()->avatar;
+        };
+        [$first, $second] = [$upload(), $upload()];
+        Storage::disk('public')->assertMissing($first)->assertExists($second);
+        // Sửa hồ sơ không nhận đường dẫn ảnh từ người dùng.
+        $this->put('/account', ['name' => 'Đổi', 'email' => $user->email, 'avatar' => 'folders/khac.png'])->assertSessionHasNoErrors();
+        $this->assertSame($second, $user->fresh()->avatar);
+        $user->fresh()->delete();
+        Storage::disk('public')->assertMissing($second);
+    }
+
     public function test_inbox_tells_the_right_people_and_hides_lost_projects(): void
     {
         ['owner' => $owner, 'admin' => $admin, 'member' => $member] = $this->u;
@@ -397,8 +420,7 @@ class PermissionTest extends TestCase
             ->assertSessionHasErrors('current_password');
         $this->put('/account', ['name' => 'Đổi', 'email' => 'new@foup.test', 'password' => 'khacnhau1', 'current_password' => 'matkhau123'])
             ->assertSessionHasNoErrors();
-        $this->put('/account', ['name' => 'Đổi', 'email' => 'new@foup.test', 'avatar' => 5])->assertSessionHasNoErrors();
-        $this->assertSame(5, $user->fresh()->avatar);
+        $this->put('/account', ['name' => 'Đổi', 'email' => 'new@foup.test'])->assertSessionHasNoErrors();
         $this->get('/account')->assertOk();
         $this->post('/logout');
         $this->post('/login', ['email' => 'new@foup.test', 'password' => 'khacnhau1'])->assertRedirect('/');

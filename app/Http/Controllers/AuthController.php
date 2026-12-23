@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Invitation;
 use App\Models\User;
+use App\Support\IconUpload;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
@@ -80,6 +81,17 @@ class AuthController extends Controller
         return redirect('/login');
     }
 
+    public function updateAvatar(Request $request)
+    {
+        $user = $request->user();
+        $old = $user->avatar;
+        $user->update(['avatar' => IconUpload::fromRequest($request, 'avatars')]);
+        IconUpload::delete($old);
+        Inertia::flash('message', __('Đã đổi ảnh đại diện'));
+
+        return back();
+    }
+
     public function updateAccount(Request $request)
     {
         $user = $request->user();
@@ -87,12 +99,11 @@ class AuthController extends Controller
         $data = $request->validate([
             'name' => 'required|string|max:255',
             'email' => ['required', 'email', 'max:255', Rule::unique('users')->ignore($user)],
-            'avatar' => ['nullable', 'integer', 'between:1,'.User::DRAWINGS],
             // Đổi email là đổi luôn chỗ nhận liên kết đặt lại mật khẩu, nên cũng phải nhập mật khẩu.
             'current_password' => [Rule::requiredIf($newEmail), 'nullable', 'required_with:password', 'current_password'],
             'password' => ['nullable', 'string', Password::min(8)],
         ]);
-        $user->fill(Arr::only($data, ['name', 'email', 'avatar']));
+        $user->fill(Arr::only($data, ['name', 'email']));
         if ($data['password'] ?? null) {
             $user->password = $data['password'];
         }

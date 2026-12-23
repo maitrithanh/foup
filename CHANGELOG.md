@@ -14,6 +14,7 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/) và [Semantic Vers
 - Nút **Hoàn tác** ngay trên thông báo sau khi xoá việc.
 - Trang dự án tự cập nhật thay đổi của người khác mỗi 15 giây.
 - Thanh tiến độ ba bước khi đồng bộ ClickUp, và tự đồng bộ mỗi 5 phút.
+- Tải ảnh riêng làm ảnh đại diện; ảnh tự cắt vuông và thu nhỏ trước khi gửi.
 - Tự xoá tài khoản trong trang Tài khoản.
 - `REGISTRATION_ENABLED=false` để chỉ người được mời tạo được tài khoản.
 - `TRUSTED_PROXIES` để chạy sau reverse proxy có HTTPS.

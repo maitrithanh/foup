@@ -115,12 +115,8 @@ class WorkspaceController extends Controller
     public function updateIcon(Request $request, Workspace $workspace)
     {
         Gate::authorize('manage', $workspace);
-        $request->validate([
-            'drawing' => ['required_without:file', 'integer', 'between:1,'.User::DRAWINGS],
-            'file' => 'required_without:drawing|'.IconUpload::RULES,
-        ]);
         $old = $workspace->icon;
-        $workspace->icon = $request->file('file')?->store('workspaces', 'public') ?? (string) $request->integer('drawing');
+        $workspace->icon = IconUpload::fromRequest($request, 'workspaces');
         $workspace->save();
         IconUpload::delete($old);
         Inertia::flash('message', __('Đã đổi icon'));

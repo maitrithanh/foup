@@ -2,7 +2,7 @@
 
 **Tiếng Việt** · [English](README.en.md)
 
-<img src="public/brand/foup-liquid.webp" width="88" alt="Logo FoUp">
+<img src="public/brand/foup-ribbon-v2.webp" width="88" alt="Logo FoUp">
 
 # FoUp
 
