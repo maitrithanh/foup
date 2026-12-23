@@ -15,9 +15,17 @@ class HandleInertiaRequests extends Middleware
 {
     protected $rootView = 'app';
 
-    /** Đổi ngôn ngữ cũng tính là bản mới, để Inertia tải lại cả trang với đúng bản dịch. */
+    /**
+     * Đổi ngôn ngữ cũng tính là bản mới, để Inertia tải lại cả trang với đúng bản dịch.
+     * Yêu cầu chỉ lấy một phần dữ liệu thì giữ phiên bản tab đang dùng: Inertia bỏ qua lệnh tải lại với yêu cầu chạy nền,
+     * nên nếu báo bản mới ở đây thì tệp vừa tải lên hay tài liệu vừa lưu sẽ không hiện. Lần chuyển trang kế tiếp mới tải lại.
+     */
     public function version(Request $request): ?string
     {
+        if ($request->hasHeader('X-Inertia-Partial-Data')) {
+            return $request->header('X-Inertia-Version');
+        }
+
         return parent::version($request).app()->getLocale();
     }
 

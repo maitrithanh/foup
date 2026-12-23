@@ -85,7 +85,7 @@ const patch = (number, { assignees, labels, ...data }, { close = false, onSucces
                 : t)),
             ...(p.task?.number === number && { task: { ...p.task, ...shownData } }),
         }))
-        .patch(`${base.value}/${number}`, { ...data, ...(assignees && { assignee_ids: assignees.map((u) => u.id) }), ...(labels && { labels: labels.map((l) => l.name) }), ...(close && { close }) }, { preserveScroll: true, preserveState: true, async: !close, ...options });
+        .patch(`${base.value}/${number}`, { ...data, ...(assignees && { assignee_ids: assignees.map((u) => u.id) }), ...(labels && { labels: labels.map((l) => l.name) }), ...(close && { close }) }, { preserveScroll: true, preserveState: true, ...(!close && { async: true, only: ['tasks', 'task', 'labels', 'workspace'] }), ...options });
 };
 
 // Tên và mô tả đang sửa, theo số của việc. Chỉ xoá khi server đã lưu, nên lưu lỗi thì chữ vẫn còn.

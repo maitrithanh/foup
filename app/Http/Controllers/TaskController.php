@@ -50,7 +50,7 @@ class TaskController extends Controller
         Gate::authorize('contribute', $project);
         abort_unless($task->creator_id === $request->user()->id || Gate::allows('manage', $project), 403);
         $task->delete();
-        Inertia::flash('message', __('Đã chuyển việc vào thùng rác'));
+        Inertia::flash(['message' => __('Đã chuyển :task vào thùng rác', ['task' => "{$project->key}-{$task->number}"]), 'undo' => "/w/{$workspace->slug}/trash/task/{$task->id}"]);
 
         return redirect()->route('project', [$workspace, $project->key]);
     }

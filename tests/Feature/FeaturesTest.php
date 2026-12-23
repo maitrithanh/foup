@@ -109,6 +109,17 @@ class FeaturesTest extends TestCase
         Notification::assertSentOnDemand(WorkspaceInvite::class, fn ($n, $c, $to) => $to->routes['mail'] === 'b@x.vn' && str_contains($n->toMail()->actionUrl, '/invites/'));
     }
 
+    public function test_background_updates_still_arrive_after_a_deploy(): void
+    {
+        $task = $this->task('Việc');
+        $old = ['X-Inertia' => 'true', 'X-Inertia-Version' => 'ban-cu'];
+        $partial = $old + ['X-Inertia-Partial-Component' => 'Project', 'X-Inertia-Partial-Data' => 'task'];
+        $url = "/w/acme/p/WEB/{$task->number}";
+
+        $this->get($url, $partial)->assertOk()->assertJsonPath('version', 'ban-cu')->assertJsonPath('props.task.title', 'Việc');
+        $this->flushHeaders()->get($url, $old)->assertStatus(409);
+    }
+
     public function test_trash_restores_a_task_with_only_the_subtasks_deleted_with_it(): void
     {
         $parent = $this->task('Cha');
@@ -116,7 +127,7 @@ class FeaturesTest extends TestCase
         $child = $this->task('Con', ['parent_id' => $parent->id]);
         $this->delete("/w/acme/p/WEB/{$early->number}");
         $this->travel(5)->seconds();
-        $this->delete("/w/acme/p/WEB/{$parent->number}")->assertRedirect('/w/acme/p/WEB');
+        $this->delete("/w/acme/p/WEB/{$parent->number}")->assertRedirect('/w/acme/p/WEB')->assertInertiaFlash('undo', "/w/acme/trash/task/{$parent->id}");
         $this->get("/w/acme/p/WEB/{$child->number}")->assertNotFound();
         $this->get('/w/acme/p/WEB')->assertInertia(fn (Page $page) => $page->count('tasks', 0));
         $this->get('/w/acme/trash')->assertInertia(fn (Page $page) => $page->count('items', 1)->where('items.0.title', 'Cha')->where('items.0.days', 30));

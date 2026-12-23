@@ -1,3 +1,4 @@
+import { router } from '@inertiajs/vue3';
 import { toast as sonner } from 'vue-sonner';
 import { Circle, CircleCheck, CircleDashed, CircleDot, CircleX } from '@lucide/vue';
 import { shallowRef } from 'vue';
@@ -97,5 +98,10 @@ export const confirmation = shallowRef(null);
 export const ask = (title, description, action, danger = true) =>
     new Promise((resolve) => (confirmation.value = { title, description, action, danger, resolve }));
 
-/** Thông báo ngắn ở góc màn hình (vue-sonner). Trùng nội dung thì thay cái cũ. */
-export const toast = (message, type = 'success') => sonner[type](message, { id: message, duration: type === 'error' ? 7000 : 3500 });
+/** Thông báo ngắn ở góc màn hình (vue-sonner). Trùng nội dung thì thay cái cũ. undo: địa chỉ khôi phục, có thì hiện nút Hoàn tác. */
+export const toast = (message, type = 'success', undo) =>
+    sonner[type](message, {
+        id: undo ?? message,
+        duration: undo ? 8000 : type === 'error' ? 7000 : 3500,
+        action: undo && { label: tr('Hoàn tác'), onClick: () => router.post(undo, {}, { preserveScroll: true, preserveState: true }) },
+    });

@@ -6,6 +6,7 @@ import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch 
 import { ask, eventText, fileSize, find, isClosed, isOverdue, PRIORITIES, REPEATS, STATUSES, toast } from '../lib';
 import AssigneePicker from './AssigneePicker.vue';
 import Avatar from './Avatar.vue';
+import Breadcrumb from './Breadcrumb.vue';
 import Collapsible from './Collapsible.vue';
 import CommentForm from './CommentForm.vue';
 import DatePicker from './DatePicker.vue';
@@ -79,7 +80,7 @@ const upload = async (list) => {
             continue;
         }
         uploading.value++;
-        await new Promise((done) => router.post(`${url.value}/files`, { file }, { async: true, preserveScroll: true, preserveState: true, onError: (e) => toast(Object.values(e)[0], 'error'), onFinish: done }));
+        await new Promise((done) => router.post(`${url.value}/files`, { file }, { async: true, only: ['task'], preserveScroll: true, preserveState: true, onError: (e) => toast(Object.values(e)[0], 'error'), onFinish: done }));
         uploading.value--;
     }
 };
@@ -98,8 +99,7 @@ const time = (v) => new Date(v).toLocaleString(lang, { day: 'numeric', month: 's
 
 <template>
     <header class="flex h-13 shrink-0 items-center gap-1 border-b pr-3 pl-5 sm:pl-6">
-        <span class="text-muted-foreground min-w-0 truncate">{{ project.name }}</span>
-        <span class="text-muted-foreground mr-auto pl-1.5 font-medium tabular-nums">{{ isNew ? $t('Việc mới') : `${project.key}-${task.number}` }}</span>
+        <Breadcrumb :project class="mr-auto">{{ isNew ? $t('Việc mới') : `${project.key}-${task.number}` }}</Breadcrumb>
         <a v-if="task.clickup_url" :href="task.clickup_url" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm"><ExternalLink />{{ $t('Mở trong ClickUp') }}</a>
         <button v-if="task.can_delete" class="btn btn-ghost btn-sm btn-icon" :aria-label="$t('Xoá việc')" :title="$t('Xoá việc')" @click="remove"><Trash2 /></button>
         <DialogClose class="btn btn-ghost btn-sm btn-icon" :aria-label="$t('Đóng')" :title="$t('Đóng (Esc)')"><X /></DialogClose>
@@ -189,11 +189,11 @@ const time = (v) => new Date(v).toLocaleString(lang, { day: 'numeric', month: 's
                     <time :datetime="c.created_at" class="shrink-0">{{ time(c.created_at) }}</time>
                 </p>
                 <article v-else class="group bg-background rounded-xl border p-3">
-                    <header class="flex h-6 items-center gap-2">
+                    <header class="relative flex h-6 items-center gap-2">
                         <Avatar :user="c.user ?? { id: 0, name: '?' }" />
                         <span class="min-w-0 truncate text-[0.8125rem] font-semibold">{{ c.user?.name ?? (c.author_name ? `${c.author_name} (ClickUp)` : $t('Tài khoản đã xoá')) }}</span>
-                        <time :datetime="c.created_at" class="text-muted-foreground ml-auto shrink-0 text-xs">{{ time(c.created_at) }}</time>
-                        <button v-if="c.can_delete" class="text-muted-foreground hover:text-destructive -mr-1 grid size-6 shrink-0 place-items-center rounded opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100" :aria-label="$t('Xoá bình luận')" :title="$t('Xoá')" @click="removeComment(c)"><Trash2 class="size-3.5" /></button>
+                        <time :datetime="c.created_at" class="text-muted-foreground ml-auto shrink-0 text-xs" :class="c.can_delete && 'group-focus-within:opacity-0 group-hover:opacity-0 pointer-coarse:mr-7 pointer-coarse:opacity-100!'">{{ time(c.created_at) }}</time>
+                        <button v-if="c.can_delete" class="text-muted-foreground hover:text-destructive absolute -right-1 grid size-6 place-items-center rounded opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100" :aria-label="$t('Xoá bình luận')" :title="$t('Xoá')" @click="removeComment(c)"><Trash2 class="size-3.5" /></button>
                     </header>
                     <p v-if="c.body" class="mt-2 leading-relaxed break-words whitespace-pre-wrap"><span v-for="(p, i) in parts(c)" :key="i" :class="p.mention && 'text-primary font-medium'">{{ p.text }}</span></p>
                     <FileList v-if="c.files.length" :files="c.files" class="mt-2" />

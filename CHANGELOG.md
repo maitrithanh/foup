@@ -11,18 +11,24 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/) và [Semantic Vers
 - Workspace, thư mục, dự án chung và riêng tư, phân quyền hai lớp, lời mời qua email hoặc liên kết.
 - Kết nối AI qua MCP và đồng bộ một chiều từ ClickUp.
 - Giao diện, thư và thông báo lỗi bằng tiếng Anh. Mỗi người tự chọn ngôn ngữ; `APP_LOCALE` là mặc định của máy chủ.
+- Nút **Hoàn tác** ngay trên thông báo sau khi xoá việc.
 - Tự xoá tài khoản trong trang Tài khoản.
 - `REGISTRATION_ENABLED=false` để chỉ người được mời tạo được tài khoản.
 - `TRUSTED_PROXIES` để chạy sau reverse proxy có HTTPS.
 
 ### Thay đổi
 
-- Trang dự án có đường dẫn thư mục, Danh sách, Bảng và Tài liệu là các tab, tiêu đề cột ghim khi cuộn, và nhớ nhóm nào đang thu gọn.
+- Trang dự án và chi tiết việc có đường dẫn workspace / thư mục / dự án.
+- Trang dự án có Danh sách, Bảng và Tài liệu là các tab, tiêu đề cột ghim khi cuộn, và nhớ nhóm nào đang thu gọn.
 - Cài đặt chia thành từng mục; thành viên, thùng rác, việc của tôi và trang quản trị dùng chung một kiểu bảng.
 - Xoá thư mục thì các dự án bên trong vào thùng rác cùng lúc.
 - Ngày bắt đầu và hạn chót nằm cùng một hàng trong chi tiết việc.
-- Thông báo dùng vue-sonner, nằm ở góc phải trên; rê chuột để dừng, vuốt để tắt.
+- Thông báo dùng vue-sonner, nằm ở góc phải trên; nhiều cái thì xếp chồng, rê chuột để xem đủ, vuốt để tắt.
 - Trang tài khoản, kết nối AI và quản trị giữ nguyên workspace đang mở ở thanh bên.
+
+### Sửa lỗi
+
+- Tab mở từ trước khi cập nhật máy chủ: tệp vừa tải lên không hiện, thay đổi của việc nhảy về giá trị cũ dù đã lưu, và tài liệu tự lưu báo nhầm là người khác vừa sửa.
 
 ### Bảo mật
 

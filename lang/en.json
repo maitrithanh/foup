@@ -448,6 +448,7 @@
     "Chỉ quản trị và người được thêm mới thấy.": "Only admins and people you add can see it.",
     "Cài đặt dự án": "Project settings",
     "Dự án này": "This project",
+    "Đường dẫn": "Breadcrumb",
     "Danh sách": "List",
     "Bảng": "Board",
     "Định dạng": "Formatting",
@@ -510,7 +511,6 @@
     "Việc này cùng :count việc con vào thùng rác, khôi phục được trong 30 ngày.": "This task and its :count subtask move to the trash and can be restored for 30 days.|This task and its :count subtasks move to the trash and can be restored for 30 days.",
     "Việc này vào thùng rác, khôi phục được trong 30 ngày.": "This task moves to the trash and can be restored for 30 days.",
     "Xoá “:title”?": "Delete “:title”?",
-    "Đóng thông báo": "Dismiss",
     "Mất kết nối tới máy chủ. Thay đổi vừa rồi chưa được lưu.": "Lost connection to the server. Your last change was not saved.",
     "Chờ xếp lịch": "Backlog",
     "Cần làm": "To do",
@@ -638,7 +638,7 @@
     "Đã thêm việc": "Task added",
     "Đã tạo lượt kế tiếp, hạn :date": "Next one created, due :date",
     "j/n/Y": "M j, Y",
-    "Đã chuyển việc vào thùng rác": "Task moved to the trash",
+    "Đã chuyển :task vào thùng rác": ":task moved to the trash",
     "Đã gửi bình luận": "Comment sent",
     "Đã xoá bình luận": "Comment deleted",
     "Đã khôi phục “:name”": "Restored “:name”",
@@ -696,5 +696,6 @@
     "Đã đánh dấu đọc hết": "All marked as read",
     "ban@congty.vn": "you@company.com",
     "Thông báo": "Notifications",
-    "Thời gian": "Dates"
+    "Thời gian": "Dates",
+    "Hoàn tác": "Undo"
 }
