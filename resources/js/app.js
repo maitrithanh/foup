@@ -3,7 +3,7 @@ import { createApp, h } from 'vue';
 import AppLayout from './Components/AppLayout.vue';
 import Toaster from './Components/Toaster.vue';
 
-const bare = ['Auth', 'Invite', 'Error', 'WorkspaceCreate'];
+const bare = ['Auth', 'Password', 'Invite', 'Error', 'WorkspaceCreate'];
 
 // Back/Forward khôi phục dữ liệu cũ từ lịch sử, nên tải lại bản mới từ server.
 let popped = false;

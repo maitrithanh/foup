@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Models\Attachment;
 use App\Models\ClickUpConnection;
 use App\Models\ClickUpList;
 use App\Models\ClickUpTask;
@@ -15,7 +16,11 @@ use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -42,7 +47,7 @@ class SyncClickUp implements ShouldQueue
     public function handle(): void
     {
         $connection = ClickUpConnection::with('workspace')->find($this->connectionId);
-        if (! $connection?->token) {
+        if (! $connection?->token || ! $connection->workspace) {
             return;
         }
         $this->clickup = $connection;
@@ -57,6 +62,7 @@ class SyncClickUp implements ShouldQueue
             }
             $this->assignPending();
             $this->syncComments();
+            $this->syncFiles();
             $connection->update(['status' => 'idle', 'message' => null, 'synced_at' => now()]);
         } catch (Throwable $e) {
             $known = $e instanceof ClickUpException;
@@ -76,9 +82,9 @@ class SyncClickUp implements ShouldQueue
 
     private function syncList(ClickUpList $list): void
     {
-        if (! $list->project_id) {
-            if ($list->synced_at) {
-                // Dự án đã bị xoá trong FoUp: tôn trọng việc xoá, không tạo lại.
+        if (! $list->project()->exists()) {
+            if ($list->synced_at || $list->project_id) {
+                // Dự án đã bị xoá hoặc đang ở thùng rác: tôn trọng việc xoá, không tạo lại.
                 $list->update(['enabled' => false]);
 
                 return;
@@ -119,7 +125,7 @@ class SyncClickUp implements ShouldQueue
         $base = substr(preg_replace('/^[^A-Z]+/', '', $base), 0, 4);
         $base = strlen($base) > 1 ? $base : 'CU';
         $key = $base;
-        for ($n = 2; $workspace->projects()->where('key', $key)->exists(); $n++) {
+        for ($n = 2; $workspace->projects()->withTrashed()->where('key', $key)->exists(); $n++) {
             $key = substr($base, 0, 6 - strlen((string) $n)).$n;
         }
 
@@ -135,7 +141,7 @@ class SyncClickUp implements ShouldQueue
     {
         $link = ClickUpTask::firstWhere(['clickup_connection_id' => $this->clickup->id, 'clickup_id' => $data['id']]);
         $updated = (int) $data['date_updated'];
-        if ($link && (! $link->task_id || $link->source_updated_at >= $updated)) {
+        if ($link && (! $link->task()->exists() || $link->source_updated_at >= $updated)) {
             return;
         }
         $people = collect($data['assignees'] ?? [])->map(fn ($p) => [
@@ -169,7 +175,7 @@ class SyncClickUp implements ShouldQueue
             [$ids, $pending] = $this->match($project, $people);
             $task->assignees()->sync($ids);
             ($link ?? new ClickUpTask(['clickup_connection_id' => $this->clickup->id, 'clickup_list_id' => $list->id, 'clickup_id' => $data['id']]))
-                ->fill(['task_id' => $task->id, 'source_updated_at' => $updated, 'pending_assignees' => $pending ?: null, 'comments_pending' => true])
+                ->fill(['task_id' => $task->id, 'source_updated_at' => $updated, 'pending_assignees' => $pending ?: null, 'comments_pending' => true, 'files_pending' => true])
                 ->save();
         });
     }
@@ -240,7 +246,7 @@ class SyncClickUp implements ShouldQueue
     /** Người mới tham gia workspace được giao các việc của họ ở lần đồng bộ kế tiếp. */
     private function assignPending(): void
     {
-        $this->clickup->tasks()->whereNotNull('pending_assignees')->whereNotNull('task_id')->with('task.project.workspace')->lazyById(200)
+        $this->clickup->tasks()->whereNotNull('pending_assignees')->whereHas('task.project')->with('task.project.workspace')->lazyById(200)
             ->filter(fn ($link) => collect($link->pending_assignees)->contains(fn ($p) => $this->memberId($p)))
             ->each(function (ClickUpTask $link) {
                 [$ids, $pending] = $this->match($link->task->project, collect($link->pending_assignees));
@@ -274,6 +280,53 @@ class SyncClickUp implements ShouldQueue
                 }
                 $link->update(['comments_pending' => false, 'comments_until' => max($link->comments_until, (int) ($new->last()['date'] ?? 0))]);
             });
+        }
+    }
+
+    /**
+     * Nhãn và tệp đính kèm, chỉ có khi hỏi từng việc. Tệp quá lớn hoặc tải lỗi thì bỏ qua và ghi vào nhật ký;
+     * vẫn mở được bên ClickUp.
+     */
+    private function syncFiles(): void
+    {
+        $query = $this->clickup->tasks()->where('files_pending', true)->whereHas('task.project')->with('task.project.workspace');
+        $total = $query->count();
+        foreach ($query->lazyById(100)->values() as $i => $link) {
+            $i % 5 || $this->progress("Tệp và nhãn: {$i}/{$total} việc");
+            $data = $this->api->get("task/{$link->clickup_id}", [], self::RETRIES);
+            $names = array_map(fn ($tag) => Str::limit((string) ($tag['name'] ?? ''), 37), $data['tags'] ?? []);
+            $link->task->labels()->syncWithoutDetaching($link->task->project->labelIds($names));
+            $known = Attachment::where('task_id', $link->task_id)->whereNotNull('clickup_id')->pluck('clickup_id');
+            foreach ($data['attachments'] ?? [] as $file) {
+                $known->contains($file['id'] ?? null) || $this->download($link->task, $file);
+            }
+            $link->update(['files_pending' => false]);
+        }
+    }
+
+    private function download(Task $task, array $file): void
+    {
+        $url = (string) ($file['url'] ?? '');
+        $path = Attachment::directory($task->project_id).'/'.Str::random(40);
+        try {
+            // Địa chỉ đến từ bên ngoài: chỉ tải từ máy chủ tệp của ClickUp, không theo chuyển hướng, không gửi kèm mã API.
+            $host = (string) parse_url($url, PHP_URL_HOST);
+            if (parse_url($url, PHP_URL_SCHEME) !== 'https' || ! Str::endsWith($host, ['.clickup-attachments.com', '.clickup.com'])) {
+                throw new RuntimeException("địa chỉ lạ: {$host}");
+            }
+            if ((int) ($file['size'] ?? 0) > Attachment::MAX_BYTES) {
+                throw new RuntimeException('quá lớn');
+            }
+            $tooBig = fn ($expected, $received) => max($expected, $received) > Attachment::MAX_BYTES && throw new RuntimeException('quá lớn');
+            $body = Http::timeout(120)->withoutRedirecting()->withOptions(['progress' => $tooBig])->get($url)->throw()->body();
+            Storage::disk('local')->put($path, $body);
+            Attachment::create([
+                'project_id' => $task->project_id, 'task_id' => $task->id, 'clickup_id' => $file['id'], 'path' => $path,
+                'name' => Str::limit((string) ($file['title'] ?? 'tệp'), 200, ''), 'size' => strlen($body),
+                'mime' => Storage::disk('local')->mimeType($path) ?: 'application/octet-stream',
+            ]);
+        } catch (Throwable $e) {
+            Log::warning("ClickUp: bỏ qua tệp {$file['id']} của việc {$task->id}: ".Str::limit($e->getMessage(), 200));
         }
     }
 

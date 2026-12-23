@@ -32,7 +32,7 @@ class ClickUpController extends Controller
             ] : null,
             'imported' => fn () => $connection?->lists()->with('project:id,name,key')
                 ->withCount(['tasks' => fn ($q) => $q->whereNotNull('task_id')])->orderBy('id')->get()
-                ->map(fn ($l) => [...$l->only('clickup_id', 'name', 'enabled', 'project', 'tasks_count'), 'deleted' => $l->synced_at && ! $l->project_id]) ?? [],
+                ->map(fn ($l) => [...$l->only('clickup_id', 'name', 'enabled', 'project', 'tasks_count'), 'deleted' => $l->synced_at && ! $l->project]) ?? [],
             'unmatched' => fn () => $connection?->tasks()->whereNotNull('task_id')->whereNotNull('pending_assignees')->pluck('pending_assignees')
                 ->flatten(1)->groupBy(fn ($p) => $p['email'] ?: $p['name'])
                 ->map(fn ($g) => [...$g[0], 'count' => $g->count()])->sortByDesc('count')->values() ?? [],
@@ -102,10 +102,10 @@ class ClickUpController extends Controller
         $connection->lists()->whereNotIn('clickup_id', $chosen->pluck('id'))->update(['enabled' => false]);
         foreach ($chosen as $item) {
             $list = $connection->lists()->firstOrNew(['clickup_id' => $item['id']]);
-            if ($list->synced_at && ! $list->project_id) {
+            if ($list->exists && ! $list->project()->exists() && ($list->synced_at || $list->project_id)) {
                 // Dự án đã xoá nhưng được chọn lại: nhập lại từ đầu.
                 $list->tasks()->delete();
-                $list->fill(['synced_at' => null, 'watermark' => 0]);
+                $list->fill(['project_id' => null, 'synced_at' => null, 'watermark' => 0]);
             }
             $list->exists || $list->is_private = $data['is_private'] || $item['private'];
             $list->fill(['name' => $item['name'], 'folder' => $item['folder'] ?? $item['space'], 'enabled' => true])->save();

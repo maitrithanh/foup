@@ -15,7 +15,7 @@ const unread = computed(() => invites.value.length + inbox.value.unread);
 
 const FILTERS = [['all', 'Tất cả'], ['status', 'Trạng thái'], ['assigned', 'Giao việc'], ['comment', 'Bình luận']];
 const filter = ref('all');
-const items = computed(() => inbox.value.items.filter((i) => filter.value === 'all' || i.type === filter.value));
+const items = computed(() => inbox.value.items.filter((i) => filter.value === 'all' || (i.type === 'mention' ? 'comment' : i.type) === filter.value));
 
 const open = ref(false);
 onUnmounted(router.on('navigate', () => (open.value = false)));

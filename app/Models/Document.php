@@ -6,13 +6,21 @@ use App\Support\RichText;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 
 #[Fillable(['title', 'content'])]
 class Document extends Model
 {
+    use SoftDeletes;
+
     protected $attributes = ['content' => null, 'version' => 1];
+
+    public function project(): BelongsTo
+    {
+        return $this->belongsTo(Project::class);
+    }
 
     public function editor(): BelongsTo
     {

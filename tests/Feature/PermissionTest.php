@@ -320,7 +320,7 @@ class PermissionTest extends TestCase
         $this->assertNull($this->open->tasks()->sole()->description);
     }
 
-    public function test_only_the_account_invited_at_the_time_is_notified(): void
+    public function test_only_a_verified_owner_of_the_invited_email_is_notified(): void
     {
         $outsider = $this->u['outsider'];
         $thief = User::factory()->create();
@@ -335,10 +335,12 @@ class PermissionTest extends TestCase
         $sees($outsider, 1);
         $sees($thief, 0);
 
-        // Đổi sang email được mời sau đó không làm lộ lời mời.
+        // Đổi sang email được mời không làm lộ lời mời, cho tới khi chứng minh được email là của mình.
         $invite('chua-co@example.com');
-        $thief->update(['email' => 'chua-co@example.com']);
+        $this->actingAs($thief)->put('/account', ['name' => 'X', 'email' => 'chua-co@example.com', 'current_password' => 'password'])->assertSessionHasNoErrors();
         $sees($thief, 0);
+        $thief->fresh()->markEmailAsVerified();
+        $sees($thief, 1);
 
         $this->delete("/invites/{$token}")->assertForbidden();
         $this->actingAs($outsider)->delete("/invites/{$token}")->assertRedirect();

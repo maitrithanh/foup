@@ -1,0 +1,73 @@
+# Chạy: docker compose up -d --build, rồi mở http://localhost:8000
+# Đổi giá trị bằng biến môi trường hoặc tệp .env cạnh tệp này.
+x-app: &app
+  build: .
+  image: foup
+  restart: unless-stopped
+  volumes:
+    - storage:/app/storage
+  environment: &env
+    APP_NAME: FoUp
+    APP_KEY: ${DOCKER_APP_KEY:-}
+    APP_URL: ${DOCKER_APP_URL:-http://localhost:8000}
+    APP_LOCALE: vi
+    APP_TIMEZONE: ${APP_TIMEZONE:-Asia/Ho_Chi_Minh}
+    DB_CONNECTION: mysql
+    DB_HOST: db
+    DB_DATABASE: foup
+    DB_USERNAME: foup
+    DB_PASSWORD: ${DOCKER_DB_PASSWORD:-foup}
+    SESSION_DRIVER: database
+    CACHE_STORE: database
+    QUEUE_CONNECTION: database
+    MAIL_MAILER: ${MAIL_MAILER:-log}
+    MAIL_SCHEME: ${MAIL_SCHEME:-null}
+    MAIL_HOST: ${MAIL_HOST:-}
+    MAIL_PORT: ${MAIL_PORT:-587}
+    MAIL_USERNAME: ${MAIL_USERNAME:-null}
+    MAIL_PASSWORD: ${MAIL_PASSWORD:-null}
+    MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-foup@example.com}
+    MAIL_FROM_NAME: FoUp
+
+services:
+  app:
+    <<: *app
+    ports:
+      - "${DOCKER_PORT:-8000}:80"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost/up"]
+      start_period: 60s
+      start_interval: 2s
+
+  # Đồng bộ ClickUp mỗi giờ và dọn thùng rác mỗi ngày.
+  scheduler:
+    <<: *app
+    command: ["php", "artisan", "schedule:work"]
+    healthcheck:
+      disable: true
+    depends_on:
+      app:
+        condition: service_healthy
+
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: foup
+      MYSQL_USER: foup
+      MYSQL_PASSWORD: ${DOCKER_DB_PASSWORD:-foup}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    volumes:
+      - db:/var/lib/mysql
+    healthcheck:
+      # Qua TCP: lúc khởi tạo, MySQL chỉ mở socket nên chưa tính là sẵn sàng.
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -ufoup -p$$MYSQL_PASSWORD --silent"]
+      interval: 5s
+      retries: 30
+
+volumes:
+  storage:
+  db:

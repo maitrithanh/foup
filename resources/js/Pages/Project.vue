@@ -9,15 +9,16 @@ import Collapsible from '../Components/Collapsible.vue';
 import DatePicker from '../Components/DatePicker.vue';
 import Icon from '../Components/Icon.vue';
 import InlineCell from '../Components/InlineCell.vue';
+import LabelChip from '../Components/LabelChip.vue';
 import OptionIcon from '../Components/OptionIcon.vue';
 import Picker from '../Components/Picker.vue';
 import ProjectHeader from '../Components/ProjectHeader.vue';
 import TaskPanel from '../Components/TaskPanel.vue';
-import { ask, day, find, isClosed, isOverdue, PRIORITIES, STATUSES, toast, userOption } from '../lib';
+import { ask, day, find, isClosed, isOverdue, PRIORITIES, repeatLabel, STATUSES, toast, userOption } from '../lib';
 
 const RichText = defineAsyncComponent(() => import('../Components/RichText.vue'));
 
-const props = defineProps({ project: Object, tasks: Array, assignable: Array, task: Object });
+const props = defineProps({ project: Object, tasks: Array, assignable: Array, viewers: Array, labels: Array, task: Object });
 const page = usePage();
 const base = computed(() => `/w/${page.props.workspace.slug}/p/${props.project.key}`);
 const canEdit = computed(() => props.project.role !== 'viewer');
@@ -26,6 +27,8 @@ const view = ref(localStorage.getItem('view') === 'board' ? 'board' : 'list');
 watch(view, (v) => localStorage.setItem('view', v));
 const search = ref('');
 const who = ref('all');
+const label = ref(0);
+const labelOptions = computed(() => [{ value: 0, label: 'Mọi nhãn' }, ...props.labels.map((l) => ({ value: l.id, label: l.name }))]);
 const people = computed(() => [
     { value: 'all', label: 'Mọi người' },
     { value: 'none', label: 'Chưa giao' },
@@ -36,6 +39,7 @@ const shown = computed(() => {
     const q = search.value.trim().toLowerCase();
     return props.tasks
         .filter((t) => (!q || t.title.toLowerCase().includes(q) || `${props.project.key}-${t.number}`.toLowerCase() === q)
+            && (!label.value || t.labels.some((l) => l.id === label.value))
             && (who.value === 'all' || (who.value === 'none' ? !t.assignees.length : t.assignees.some((u) => u.id === who.value))))
         .sort((a, b) => a.position - b.position || a.id - b.id);
 });
@@ -45,7 +49,9 @@ const total = computed(() => props.tasks.filter((t) => t.status !== 'cancelled')
 const done = computed(() => props.tasks.filter((t) => t.status === 'done').length);
 const percent = computed(() => (total.value ? Math.round((done.value / total.value) * 100) : 0));
 
-const saved = (t, { assignees, ...data }) => {
+const saved = (t, { assignees, labels, ...data }) => {
+    if (labels) return labels.length ? `Đã gắn nhãn ${labels.map((l) => l.name).join(', ')}` : 'Đã gỡ hết nhãn';
+    if ('repeat' in data) return data.repeat ? `Đã đặt lặp lại ${repeatLabel(data.repeat).toLowerCase()}` : 'Đã tắt lặp lại';
     if (data.status && data.status !== t?.status) return `Đã chuyển sang “${find(STATUSES, data.status).label}”`;
     if ('position' in data) return 'Đã sắp xếp lại';
     if (data.priority) return data.priority === 'none' ? 'Đã bỏ ưu tiên' : `Đã đặt ưu tiên “${find(PRIORITIES, data.priority).label}”`;
@@ -54,8 +60,10 @@ const saved = (t, { assignees, ...data }) => {
     if ('start_date' in data) return data.start_date ? `Đã đặt ngày bắt đầu ${day(data.start_date)}` : 'Đã bỏ ngày bắt đầu';
     return 'Đã lưu thay đổi';
 };
-const patch = (number, { assignees, ...data }, { close = false, onSuccess, ...options } = {}) => {
-    const message = saved(props.tasks.find((t) => t.number === number), { ...data, ...(assignees && { assignees }) });
+// Người làm và nhãn hiện ngay bằng cả đối tượng, nhưng gửi đi bằng id và tên.
+const patch = (number, { assignees, labels, ...data }, { close = false, onSuccess, ...options } = {}) => {
+    const shownData = { ...data, ...(assignees && { assignees }), ...(labels && { labels }) };
+    const message = saved(props.tasks.find((t) => t.number === number), shownData);
     options.onSuccess = () => {
         toast(message);
         onSuccess?.();
@@ -63,11 +71,11 @@ const patch = (number, { assignees, ...data }, { close = false, onSuccess, ...op
     router
         .optimistic((p) => ({
             tasks: p.tasks.map((t) => (t.number === number
-                ? { ...t, ...data, ...(assignees && { assignees }) }
+                ? { ...t, ...shownData }
                 : t)),
-            ...(p.task?.number === number && { task: { ...p.task, ...data, ...(assignees && { assignees }) } }),
+            ...(p.task?.number === number && { task: { ...p.task, ...shownData } }),
         }))
-        .patch(`${base.value}/${number}`, assignees ? { ...data, assignee_ids: assignees.map((u) => u.id) } : { ...data, ...(close && { close }) }, { preserveScroll: true, preserveState: true, async: !close, ...options });
+        .patch(`${base.value}/${number}`, { ...data, ...(assignees && { assignee_ids: assignees.map((u) => u.id) }), ...(labels && { labels: labels.map((l) => l.name) }), ...(close && { close }) }, { preserveScroll: true, preserveState: true, async: !close, ...options });
 };
 
 // Tên và mô tả đang sửa, theo số của việc. Chỉ xoá khi server đã lưu, nên lưu lỗi thì chữ vẫn còn.
@@ -125,15 +133,15 @@ onUnmounted(() => {
 const creating = ref(false);
 const add = (status) => {
     edits.new = {};
-    shownTask.value = { id: 'new', number: 'new', title: '', description: null, status, priority: 'none', assignees: [], start_date: null, due_date: null, subtasks: [], comments: [] };
+    shownTask.value = { id: 'new', number: 'new', title: '', description: null, status, priority: 'none', assignees: [], start_date: null, due_date: null, repeat: null, labels: [], subtasks: [], comments: [] };
     creating.value = true;
 };
 const create = () => {
     const { title, description } = edits.new;
     if (!title?.trim() || saving.value === 'new') return;
-    const { status, priority, start_date, due_date, assignees } = shownTask.value;
+    const { status, priority, start_date, due_date, repeat, labels, assignees } = shownTask.value;
     saving.value = 'new';
-    router.post(`${base.value}/tasks`, { title, description, status, priority, start_date, due_date, assignee_ids: assignees.map((u) => u.id) }, {
+    router.post(`${base.value}/tasks`, { title, description, status, priority, start_date, due_date, repeat, labels: labels.map((l) => l.name), assignee_ids: assignees.map((u) => u.id) }, {
         preserveScroll: true,
         preserveState: true,
         onSuccess: () => { creating.value = false; edits.new = {}; },
@@ -192,6 +200,7 @@ const drop = (group, before) => {
                     <input v-model="search" type="search" aria-label="Tìm việc" placeholder="Tìm việc" class="field pl-8.5" />
                 </div>
                 <Picker v-model="who" label="Lọc theo người làm" :options="people" class="max-w-52" />
+                <Picker v-if="labels.length" v-model="label" label="Lọc theo nhãn" :options="labelOptions" class="max-w-44" />
                 <div class="bg-muted ml-auto flex rounded-lg p-0.75" role="group" aria-label="Kiểu xem">
                     <button
                         v-for="v in [{ key: 'list', label: 'Danh sách', icon: List }, { key: 'board', label: 'Bảng', icon: Columns3 }]" :key="v.key"
@@ -223,7 +232,7 @@ const drop = (group, before) => {
                             </InlineCell>
                             <span class="text-muted-foreground text-xs tabular-nums @max-3xl:hidden">{{ project.key }}-{{ t.number }}</span>
                             <Link :href="open(t)" preserve-state preserve-scroll class="min-w-0 py-1 break-words @3xl:py-0.5" :class="{ 'text-muted-foreground': isClosed(t) }">
-                                <span class="@3xl:line-clamp-1">{{ t.title }}</span>
+                                <span class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 @3xl:flex-nowrap"><span class="min-w-0 @3xl:line-clamp-1">{{ t.title }}</span><LabelChip v-for="l in t.labels.slice(0, 2)" :key="l.id" :label="l" class="@3xl:shrink-0" /><span v-if="t.labels.length > 2" class="text-muted-foreground shrink-0 text-xs" :title="t.labels.map((l) => l.name).join(', ')">+{{ t.labels.length - 2 }}</span></span>
                                 <span v-if="t.parent" class="text-muted-foreground block truncate text-xs">Thuộc {{ t.parent.title }}</span>
                                 <!-- Khung hẹp: gom thông tin phụ thành một dòng dưới tên. -->
                                 <span class="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-3 text-xs @3xl:hidden">
@@ -271,6 +280,7 @@ const drop = (group, before) => {
                             <Link :href="open(t)" preserve-state preserve-scroll draggable="false" class="block rounded-lg p-3">
                                 <span class="text-muted-foreground text-xs tabular-nums">{{ project.key }}-{{ t.number }}</span>
                                 <span class="mt-0.5 block font-medium break-words">{{ t.title }}</span>
+                                <span v-if="t.labels.length" class="mt-2 flex flex-wrap gap-1"><LabelChip v-for="l in t.labels" :key="l.id" :label="l" /></span>
                                 <span v-if="t.priority !== 'none' || t.due_date || t.assignees.length" class="text-muted-foreground mt-2.5 flex min-h-6 flex-wrap items-center gap-x-3 gap-y-1.5 text-xs whitespace-nowrap">
                                     <span v-if="t.priority !== 'none'" class="flex items-center gap-1"><OptionIcon :option="find(PRIORITIES, t.priority)" class="size-3.5!" />{{ find(PRIORITIES, t.priority).label }}</span>
                                     <span v-if="t.due_date" :class="{ 'text-destructive font-medium': isOverdue(t) }">{{ day(t.due_date) }}</span>
@@ -295,7 +305,7 @@ const drop = (group, before) => {
                 @open-auto-focus.prevent="(isNew ? $event.target.querySelector('textarea') : $event.target).focus()" @keydown.ctrl.s.prevent="submit" @keydown.meta.s.prevent="submit"
             >
                 <TaskPanel
-                    v-if="shownTask" :key="shownTask.id" :task="shownTask" :is-new :project :assignable :base :can-edit="canEdit" :edits="edits[shownTask.number]" :saving="saving === shownTask.number"
+                    v-if="shownTask" :key="shownTask.id" :task="shownTask" :is-new :project :assignable :viewers :labels :base :can-edit="canEdit" :edits="edits[shownTask.number]" :saving="saving === shownTask.number"
                     @patch="change" @save="submit" @leave="$event !== 'new' && saveEdits($event)"
                 />
             </DialogContent>

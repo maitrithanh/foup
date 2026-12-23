@@ -46,7 +46,7 @@ onBeforeUnmount(() => {
     save();
 });
 const remove = async () => {
-    if (!(await ask(`Xoá “${title.value}”?`, 'Không thể hoàn tác.', 'Xoá tài liệu'))) return;
+    if (!(await ask(`Xoá “${title.value}”?`, 'Tài liệu vào thùng rác, khôi phục được trong 30 ngày.', 'Xoá tài liệu'))) return;
     clearTimeout(timer);
     dirty = false;
     router.delete(props.url);
@@ -72,6 +72,6 @@ const reload = () => location.reload();
             class="field-sizing-content mb-3 block w-full resize-none rounded-md text-3xl leading-tight font-semibold tracking-tight outline-offset-4"
             @input="touch" @blur="save" @keydown.enter.prevent="$event.target.blur()"
         />
-        <RichText plain :html="document.content" :editable="canEdit" label="Nội dung tài liệu" placeholder="Bắt đầu viết" class="document" @change="content = $event; touch()" @save="save" />
+        <RichText plain :upload="url.replace(/\/docs\/\d+$/, '/files')" :html="document.content" :editable="canEdit" label="Nội dung tài liệu" placeholder="Bắt đầu viết" class="document" @change="content = $event; touch()" @save="save" />
     </article>
 </template>

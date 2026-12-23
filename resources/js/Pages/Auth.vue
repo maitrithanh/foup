@@ -21,7 +21,7 @@ const form = useForm({ name: '', email: new URLSearchParams(location.search).get
                     <Field v-if="!isLogin" v-model="form.name" label="Tên" placeholder="Nguyễn Văn A" required maxlength="255" autocomplete="name" :error="form.errors.name" />
                     <Field v-model="form.email" label="Email" placeholder="ban@congty.vn" type="email" required autocomplete="email" :error="form.errors.email" />
                     <Field v-model="form.password" label="Mật khẩu" :placeholder="isLogin ? 'Nhập mật khẩu' : 'Tạo mật khẩu'" type="password" required :autocomplete="isLogin ? 'current-password' : 'new-password'" :hint="isLogin ? '' : 'Ít nhất 8 ký tự.'" :error="form.errors.password" />
-                    <label v-if="isLogin" class="flex items-center gap-2"><input v-model="form.remember" type="checkbox" class="checkbox" />Giữ đăng nhập</label>
+                    <div v-if="isLogin" class="flex items-center justify-between gap-3"><label class="flex items-center gap-2"><input v-model="form.remember" type="checkbox" class="checkbox" />Giữ đăng nhập</label><Link :href="`/forgot-password${form.email ? `?email=${encodeURIComponent(form.email)}` : ''}`" class="text-primary font-medium underline-offset-4 hover:underline">Quên mật khẩu?</Link></div>
                     <button class="btn btn-primary mt-1 h-11 w-full" :disabled="form.processing">{{ isLogin ? 'Đăng nhập' : 'Tạo tài khoản' }}</button>
                 </form>
                 <p class="text-muted-foreground text-center">

@@ -7,7 +7,7 @@ use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
 
-#[Description('Add a plain-text comment to a task, posted under the user\'s name.')]
+#[Description('Add a plain-text comment to a task, posted under the user\'s name. Write @Full Name to notify someone in the project.')]
 class AddComment extends FoupTool
 {
     protected const WRITES = true;

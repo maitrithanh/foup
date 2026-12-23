@@ -18,7 +18,7 @@ class UpdateTask extends FoupTool
     protected const WRITES = true;
 
     /** Các trường AI được sửa ngoài tiêu đề; kiểm tra giá trị nằm ở Project::updateTask(). */
-    public const FIELDS = ['description', 'status', 'priority', 'assignee_ids', 'start_date', 'due_date'];
+    public const FIELDS = ['description', 'status', 'priority', 'assignee_ids', 'labels', 'repeat', 'start_date', 'due_date'];
 
     public static function fields(JsonSchema $schema): array
     {
@@ -27,6 +27,8 @@ class UpdateTask extends FoupTool
             'status' => $schema->string()->enum(Task::STATUSES),
             'priority' => $schema->string()->enum(Task::PRIORITIES),
             'assignee_ids' => $schema->array()->items($schema->integer())->description('Full list of assignees; ids come from get_project. Replaces the current list.'),
+            'labels' => $schema->array()->items($schema->string())->description('Full list of label names. Unknown names are created. Replaces the current list.'),
+            'repeat' => $schema->string()->enum(Task::REPEATS)->nullable()->description('When the task is done, the next one is created automatically. null to stop.'),
             'start_date' => $schema->string()->nullable()->description('YYYY-MM-DD, or null to clear'),
             'due_date' => $schema->string()->nullable()->description('YYYY-MM-DD, or null to clear'),
         ];

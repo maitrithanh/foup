@@ -28,6 +28,8 @@ class RichText
             // Thẻ không hỗ trợ: bỏ thẻ nhưng giữ chữ bên trong.
             ->blockElement('div')->blockElement('span')->blockElement('table')->blockElement('thead')
             ->blockElement('tbody')->blockElement('tr')->blockElement('td')->blockElement('th')
+            // Ảnh và tệp tải lên nằm ở /files/{id}; ảnh từ nơi khác bị bỏ ở dưới.
+            ->allowElement('img', ['src', 'alt'])->allowRelativeMedias()->allowRelativeLinks()->allowMediaSchemes([])
             ->allowElement('a', ['href'])
             ->allowElement('ol', ['start'])
             ->allowLinkSchemes(['http', 'https', 'mailto', 'tel'])
@@ -38,6 +40,8 @@ class RichText
         }
         $clean = (new HtmlSanitizer($config))->sanitize((string) $html);
 
-        return trim(strip_tags($clean, '<hr>')) === '' ? null : $clean;
+        $clean = preg_replace('~<img(?![^>]*\ssrc="/files/\d+")[^>]*>~i', '', $clean);
+
+        return trim(strip_tags($clean, '<hr><img>')) === '' ? null : $clean;
     }
 }

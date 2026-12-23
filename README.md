@@ -9,6 +9,7 @@
 Danh sách, bảng kéo thả, tài liệu và phân quyền rõ ràng.<br>
 Kết nối được với Claude Code, Codex, Cursor và VS Code qua MCP.
 
+[![tests](https://github.com/maitrithanh/foup/actions/workflows/tests.yml/badge.svg)](https://github.com/maitrithanh/foup/actions/workflows/tests.yml)
 [![Giấy phép MIT](https://img.shields.io/badge/license-MIT-1a5ce0)](LICENSE)
 ![PHP 8.4+](https://img.shields.io/badge/PHP-8.4%2B-777bb4?logo=php&logoColor=white)
 ![Laravel 13](https://img.shields.io/badge/Laravel-13-ff2d20?logo=laravel&logoColor=white)
@@ -27,9 +28,12 @@ Kết nối được với Claude Code, Codex, Cursor và VS Code qua MCP.
 ## Tính năng
 
 - **Danh sách và bảng kéo thả.** Sửa người làm, hạn chót, ưu tiên ngay trên danh sách, không cần mở việc.
-- **Chi tiết việc đầy đủ.** Nhiều người cùng làm một việc, việc con, bình luận, mô tả định dạng được và hỗ trợ Markdown.
+- **Chi tiết việc đầy đủ.** Nhiều người cùng làm, việc con, nhãn, tệp đính kèm, lịch sử thay đổi, mô tả định dạng được và hỗ trợ Markdown.
+- **Việc lặp lại.** Làm xong thì lượt kế tiếp tự được tạo, theo ngày, tuần, tháng hoặc năm.
+- **Tìm kiếm toàn workspace.** Bấm Ctrl+K, gõ có dấu hay không dấu đều được.
+- **Thùng rác.** Việc, tài liệu, dự án và workspace khôi phục được trong 30 ngày.
 - **Tài liệu trong từng dự án.** Tự lưu khi gõ. Hai người sửa cùng lúc thì người lưu sau được báo, không ghi đè.
-- **Hộp thư.** Báo khi việc của bạn đổi trạng thái, được giao hoặc có bình luận mới.
+- **Hộp thư.** Báo khi việc của bạn đổi trạng thái, được giao, có bình luận mới hoặc ai đó nhắc `@tên` bạn.
 - **Workspace, thư mục, dự án.** Dự án chung hoặc riêng tư, icon tuỳ chỉnh cho workspace và thư mục.
 - **Phân quyền hai lớp.** Vai trò trong workspace và vai trò riêng trong từng dự án.
 - **Kết nối AI qua MCP.** Công cụ AI đọc, tạo và sửa việc với đúng quyền của người dùng, không có quyền xoá.
@@ -58,6 +62,18 @@ Kết nối được với Claude Code, Codex, Cursor và VS Code qua MCP.
 </table>
 
 ## Cài đặt
+
+### Bằng Docker
+
+```sh
+git clone https://github.com/maitrithanh/foup.git
+cd foup
+docker compose up -d --build
+```
+
+Mở <http://localhost:8000> và tạo tài khoản. Bản này có sẵn MySQL, lịch chạy nền và tự cập nhật bảng khi khởi động. Các giá trị đổi được, như `DOCKER_APP_URL`, `DOCKER_DB_PASSWORD` và `MAIL_`, nằm trong [compose.yaml](compose.yaml). Cập nhật bằng `git pull` rồi chạy lại lệnh cuối.
+
+### Không dùng Docker
 
 Cần có PHP 8.4.1+, Composer, Node.js 20.19+ hoặc 22.12+, và MySQL.
 
@@ -101,7 +117,10 @@ npm run build
 
 - Đặt `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL` đúng tên miền và dùng HTTPS.
 - Cấp quyền quản trị hệ thống: `php artisan user:admin email@congty.vn`.
-- FoUp **chưa xác minh email** khi đăng ký và **chưa có quên mật khẩu**. Hãy bổ sung hai phần này trước khi mở cho người ngoài: hiện ai cũng có thể đăng ký bằng email của người khác rồi nhận lời mời gửi tới email đó.
+- Điền các dòng `MAIL_` trong `.env` (Gmail, Resend hay SMTP bất kỳ) để gửi được lời mời, thư xác minh và liên kết đặt lại mật khẩu. Liên kết trong thư lấy theo `APP_URL`. Chưa cài email thì lấy liên kết đặt lại mật khẩu bằng `php artisan user:reset-link email@congty.vn`.
+- Để `php artisan schedule:work` chạy, hoặc thêm cron `* * * * * php artisan schedule:run`: phần này dọn thùng rác mỗi ngày và đồng bộ ClickUp mỗi giờ.
+- Tệp đính kèm tối đa 20 MB, nhưng PHP mặc định chỉ nhận 2 MB. Chép hai dòng đầu của [docker/php.ini](docker/php.ini) vào `php.ini` của bạn.
+- Sao lưu cả database lẫn thư mục `storage/app`, và giữ kỹ `APP_KEY`: mã ClickUp được mã hoá bằng khoá này.
 
 ## Phân quyền
 
@@ -139,15 +158,15 @@ Mở **Thành viên và cài đặt → Đồng bộ ClickUp**, dán mã API cá
 
 <br>
 
-- **Có nhập:** tên việc, mô tả, checklist, trạng thái, ưu tiên, ngày, người làm, việc con và bình luận. Danh sách thành dự án, thư mục thành thư mục.
-- **Chưa nhập:** tệp đính kèm, thẻ, trường tuỳ chỉnh, thời gian đã làm và ClickUp Docs.
+- **Có nhập:** tên việc, mô tả, checklist, trạng thái, ưu tiên, ngày, người làm, việc con, bình luận, thẻ (thành nhãn) và tệp đính kèm tới 20 MB. Danh sách thành dự án, thư mục thành thư mục.
+- **Chưa nhập:** trường tuỳ chỉnh, thời gian đã làm và ClickUp Docs.
 - **Việc thay đổi bên ClickUp:** lấy theo ClickUp. Việc không đổi thì giữ nguyên sửa đổi trong FoUp.
 - **Việc đã xoá trong FoUp:** không nhập lại. Việc xoá bên ClickUp vẫn còn trong FoUp.
 - **Người làm:** ghép theo email. Ai chưa có tài khoản sẽ được giao việc ở lần đồng bộ sau khi tham gia workspace.
 
 </details>
 
-Muốn tự đồng bộ mỗi giờ, để `php artisan schedule:work` chạy hoặc thêm cron `* * * * * php artisan schedule:run`.
+Muốn tự đồng bộ mỗi giờ, để `php artisan schedule:work` chạy.
 
 ## Phát triển
 
@@ -161,6 +180,7 @@ vendor/bin/pint                                                   # định dạ
 | Thư mục | Nội dung |
 |---|---|
 | `app/Policies`, `Project::roleOf()` | Quy tắc phân quyền |
+| `Project::updateTask()` | Mọi thay đổi của việc đi qua đây, từ web lẫn AI |
 | `app/Mcp/Tools` | Công cụ dành cho AI |
 | `app/Support/RichText.php` | Lọc HTML của mô tả và tài liệu trước khi lưu |
 | `resources/js/Pages`, `resources/js/Components` | Giao diện Vue |

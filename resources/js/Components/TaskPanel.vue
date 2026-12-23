@@ -1,19 +1,22 @@
 <script setup>
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { CornerDownRight, ExternalLink, Plus, Trash2, X } from '@lucide/vue';
+import { CornerDownRight, ExternalLink, Paperclip, Plus, Trash2, X } from '@lucide/vue';
 import { DialogClose, DialogTitle } from 'reka-ui';
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { ask, find, isClosed, isOverdue, PRIORITIES, STATUSES } from '../lib';
+import { ask, eventText, fileSize, find, isClosed, isOverdue, PRIORITIES, REPEATS, STATUSES, toast } from '../lib';
 import AssigneePicker from './AssigneePicker.vue';
 import Avatar from './Avatar.vue';
 import Collapsible from './Collapsible.vue';
+import CommentForm from './CommentForm.vue';
 import DatePicker from './DatePicker.vue';
+import FileList from './FileList.vue';
+import LabelPicker from './LabelPicker.vue';
 import OptionIcon from './OptionIcon.vue';
 import Picker from './Picker.vue';
 
 const RichText = defineAsyncComponent(() => import('./RichText.vue'));
 
-const props = defineProps({ task: Object, project: Object, assignable: Array, base: String, canEdit: Boolean, edits: Object, saving: Boolean, isNew: Boolean });
+const props = defineProps({ task: Object, project: Object, assignable: Array, viewers: Array, labels: Array, base: String, canEdit: Boolean, edits: Object, saving: Boolean, isNew: Boolean });
 const emit = defineEmits(['patch', 'save', 'leave']);
 const url = computed(() => `${props.base}/${props.task.number}`);
 const errors = computed(() => usePage().props.errors ?? {});
@@ -56,13 +59,36 @@ const thread = ref();
 const toLatest = () => thread.value && (thread.value.scrollTop = thread.value.scrollHeight);
 onMounted(toLatest);
 watch(() => props.task.comments.length, toLatest, { flush: 'post' });
-const comment = useForm({ body: '' });
-const addComment = () => comment.body.trim() && !comment.processing && comment.post(`${url.value}/comments`, { preserveScroll: true, onSuccess: () => comment.reset() });
+// Bình luận và lịch sử chung một dòng thời gian; cùng lúc thì thay đổi đứng trước.
+const timeline = computed(() => [...(props.task.events ?? []).map((e) => ({ ...e, event: true })), ...props.task.comments]
+    .sort((a, b) => a.created_at.localeCompare(b.created_at)));
+// Tách nội dung để tô đậm tên được nhắc.
+const parts = (c) => {
+    if (!c.mentions?.length) return [{ text: c.body }];
+    const names = c.mentions.map((m) => m.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).sort((a, b) => b.length - a.length);
+    return c.body.split(new RegExp(`(@(?:${names.join('|')})(?![\\p{L}\\p{N}]))`, 'iu')).map((text, i) => ({ text, mention: i % 2 === 1 }));
+};
+
+const page = usePage();
+const uploading = ref(0);
+const upload = async (list) => {
+    for (const file of [...list]) {
+        if (file.size > page.props.maxUpload) {
+            toast(`${file.name} vượt quá ${fileSize(page.props.maxUpload)}`, 'error');
+            continue;
+        }
+        uploading.value++;
+        await new Promise((done) => router.post(`${url.value}/files`, { file }, { async: true, preserveScroll: true, preserveState: true, onError: (e) => toast(Object.values(e)[0], 'error'), onFinish: done }));
+        uploading.value--;
+    }
+};
+const removeFile = async (f) => (await ask(`Xoá ${f.name}?`, 'Không thể hoàn tác.', 'Xoá tệp')) && router.delete(f.url, { preserveScroll: true, preserveState: true });
+const mayRemove = (f) => f.user_id === page.props.user.id || props.project.role === 'admin';
 const removeComment = async (c) =>
-    (await ask('Xoá bình luận này?', 'Không thể hoàn tác.', 'Xoá bình luận')) && router.delete(`${url.value}/comments/${c.id}`, { preserveScroll: true });
+    (await ask('Xoá bình luận này?', 'Tệp đính kèm cũng mất. Không thể hoàn tác.', 'Xoá bình luận')) && router.delete(`${url.value}/comments/${c.id}`, { preserveScroll: true });
 const remove = async () => {
-    const extra = props.task.subtasks.length ? `${props.task.subtasks.length} việc con và mọi` : 'Mọi';
-    if (await ask(`Xoá “${props.task.title}”?`, `${extra} bình luận cũng bị xoá. Không thể hoàn tác.`, 'Xoá việc')) router.delete(url.value);
+    const extra = props.task.subtasks.length ? ` cùng ${props.task.subtasks.length} việc con` : '';
+    if (await ask(`Xoá “${props.task.title}”?`, `Việc này${extra} vào thùng rác, khôi phục được trong 30 ngày.`, 'Xoá việc')) router.delete(url.value);
 };
 const time = (v) => new Date(v).toLocaleString('vi', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 </script>
@@ -100,6 +126,10 @@ const time = (v) => new Date(v).toLocaleString('vi', { day: 'numeric', month: 's
                 <dd><DatePicker label="Bắt đầu" :disabled="!canEdit" :model-value="task.start_date" @update:model-value="save({ start_date: $event })" /></dd>
                 <dt>Hạn chót</dt>
                 <dd><DatePicker label="Hạn chót" :disabled="!canEdit" :overdue="isOverdue(task)" :model-value="task.due_date" @update:model-value="save({ due_date: $event })" /></dd>
+                <dt>Lặp lại</dt>
+                <dd><Picker variant="ghost" label="Lặp lại" :options="REPEATS" :disabled="!canEdit" :model-value="task.repeat ?? 'none'" @update:model-value="save({ repeat: $event === 'none' ? null : $event })" /></dd>
+                <dt>Nhãn</dt>
+                <dd class="xl:col-span-3"><LabelPicker :labels :selected="task.labels" :disabled="!canEdit" @save="save({ labels: $event })" /></dd>
             </dl>
             <p v-if="errors.due_date || errors.start_date" role="alert" class="text-destructive mt-2">{{ errors.due_date || errors.start_date }}</p>
             <section ref="description" class="mt-6">
@@ -108,7 +138,7 @@ const time = (v) => new Date(v).toLocaleString('vi', { day: 'numeric', month: 's
                     <button v-if="canEdit && !editing && task.description" class="btn btn-ghost btn-sm" aria-label="Sửa mô tả" @click="editing = true">Sửa</button>
                 </div>
                 <RichText
-                    v-if="editing" class="mt-1.5" :html="edits.description ?? task.description" editable :autofocus="!isNew" label="Mô tả"
+                    v-if="editing" class="mt-1.5" :html="edits.description ?? task.description" editable :autofocus="!isNew" label="Mô tả" :upload="`${base}/files`"
                     placeholder="Thêm bối cảnh, liên kết, tiêu chí hoàn thành" @change="edits.description = $event"
                 />
                 <Collapsible v-else-if="task.description" class="mt-1" :class="canEdit && 'hover:bg-muted/50 -mx-2 cursor-text rounded-lg px-2 py-1'" @click="canEdit && editDescription($event)">
@@ -116,6 +146,13 @@ const time = (v) => new Date(v).toLocaleString('vi', { day: 'numeric', month: 's
                 </Collapsible>
                 <button v-else-if="canEdit" class="text-muted-foreground hover:bg-muted/50 -mx-2 mt-1 block w-[calc(100%+1rem)] rounded-lg px-2 py-2 text-left" @click="editing = true">Thêm mô tả</button>
                 <p v-else class="text-muted-foreground mt-1">Chưa có mô tả.</p>
+            </section>
+            <section v-if="!isNew && (canEdit || task.files.length)" class="mt-6" @dragover.prevent @drop.prevent="canEdit && upload($event.dataTransfer.files)">
+                <div class="flex h-7 items-center justify-between">
+                    <h2>Tệp đính kèm <span v-if="task.files.length" class="text-muted-foreground font-normal tabular-nums">{{ task.files.length }}</span></h2>
+                    <label v-if="canEdit" class="btn btn-ghost btn-sm focus-within:ring-ring/30 cursor-pointer focus-within:ring-3"><Paperclip />{{ uploading ? 'Đang tải lên…' : 'Thêm tệp' }}<input type="file" multiple class="sr-only" aria-label="Đính kèm vào việc" :disabled="uploading > 0" @change="upload($event.target.files); $event.target.value = ''" /></label>
+                </div>
+                <FileList v-if="task.files.length" :files="task.files" :can-delete="canEdit ? mayRemove : undefined" class="mt-2" @remove="removeFile" />
             </section>
             <section v-if="!isNew && !task.parent && (canEdit || task.subtasks.length)" class="mt-6">
                 <h2>Việc con <span v-if="task.subtasks.length" class="text-muted-foreground font-normal tabular-nums">{{ task.subtasks.filter((s) => s.status === 'done').length }}/{{ task.subtasks.length }}</span></h2>
@@ -140,28 +177,25 @@ const time = (v) => new Date(v).toLocaleString('vi', { day: 'numeric', month: 's
                     <span class="min-w-0 flex-1 truncate">{{ task.creator?.name ?? (task.clickup_url ? 'ClickUp' : 'Tài khoản đã xoá') }} tạo việc này</span>
                     <time :datetime="task.created_at" class="shrink-0">{{ time(task.created_at) }}</time>
                 </p>
-                <article v-for="c in task.comments" :key="c.id" class="group bg-background rounded-xl border p-3">
+                <template v-for="c in timeline" :key="(c.event ? 'e' : 'c') + c.id">
+                <p v-if="c.event" class="text-muted-foreground flex items-start gap-2 text-xs">
+                    <span class="bg-muted-foreground/50 mx-2 mt-1.25 size-1.5 shrink-0 rounded-full" aria-hidden="true" />
+                    <span class="line-clamp-3 min-w-0 flex-1 break-words"><span class="text-foreground font-medium">{{ c.user?.name ?? 'Tài khoản đã xoá' }}</span> {{ eventText(c) }}</span>
+                    <time :datetime="c.created_at" class="shrink-0">{{ time(c.created_at) }}</time>
+                </p>
+                <article v-else class="group bg-background rounded-xl border p-3">
                     <header class="flex h-6 items-center gap-2">
                         <Avatar :user="c.user ?? { id: 0, name: '?' }" />
                         <span class="min-w-0 truncate text-[0.8125rem] font-semibold">{{ c.user?.name ?? (c.author_name ? `${c.author_name} (ClickUp)` : 'Tài khoản đã xoá') }}</span>
                         <time :datetime="c.created_at" class="text-muted-foreground ml-auto shrink-0 text-xs">{{ time(c.created_at) }}</time>
                         <button v-if="c.can_delete" class="text-muted-foreground hover:text-destructive -mr-1 grid size-6 shrink-0 place-items-center rounded opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100" aria-label="Xoá bình luận" title="Xoá" @click="removeComment(c)"><Trash2 class="size-3.5" /></button>
                     </header>
-                    <p class="mt-2 leading-relaxed break-words whitespace-pre-wrap">{{ c.body }}</p>
+                    <p v-if="c.body" class="mt-2 leading-relaxed break-words whitespace-pre-wrap"><span v-for="(p, i) in parts(c)" :key="i" :class="p.mention && 'text-primary font-medium'">{{ p.text }}</span></p>
+                    <FileList v-if="c.files.length" :files="c.files" class="mt-2" />
                 </article>
+                </template>
             </div>
-            <form class="shrink-0 px-4 pb-4" @submit.prevent="addComment">
-                <div class="bg-background focus-within:border-ring focus-within:ring-ring/30 rounded-xl border shadow-xs focus-within:ring-3">
-                    <textarea
-                        v-model="comment.body" aria-label="Bình luận" placeholder="Viết bình luận" required maxlength="5000" rows="1"
-                        class="field-sizing-content block max-h-48 min-h-10 w-full resize-none bg-transparent px-3 pt-2.5 text-base outline-none md:text-sm" @keydown.ctrl.enter="addComment" @keydown.meta.enter="addComment"
-                    />
-                    <div class="flex items-center justify-between gap-2 p-1.5 pl-3">
-                        <span class="text-muted-foreground text-xs pointer-coarse:invisible">Ctrl + Enter để gửi</span>
-                        <button class="btn btn-primary btn-sm" aria-label="Gửi bình luận" :disabled="comment.processing || !comment.body.trim()">Gửi</button>
-                    </div>
-                </div>
-            </form>
+            <CommentForm :url="`${url}/comments`" :people="viewers" />
         </aside>
     </div>
 

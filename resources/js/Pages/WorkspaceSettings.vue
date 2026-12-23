@@ -1,15 +1,16 @@
 <script setup>
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { computed, h, ref } from 'vue';
 import Avatar from '../Components/Avatar.vue';
 import DrawingPicker from '../Components/DrawingPicker.vue';
 import Field from '../Components/Field.vue';
 import Picker from '../Components/Picker.vue';
 import SwitchField from '../Components/SwitchField.vue';
 import WorkspaceIcon from '../Components/WorkspaceIcon.vue';
+import { FOLDER_COLORS } from '../folderIcons';
 import { ask, drawingIndex, roleOptions, WORKSPACE_ROLE, toast } from '../lib';
 
-defineProps({ members: Array, invitations: Array, mcpEnabled: Boolean });
+defineProps({ members: Array, invitations: Array, mcpEnabled: Boolean, labels: Array });
 const page = usePage();
 const ws = computed(() => page.props.workspace);
 const base = computed(() => `/w/${ws.value.slug}`);
@@ -21,6 +22,16 @@ const icon = useForm({});
 const saveIcon = (data) => icon.transform(() => data).post(`${base.value}/icon`, { preserveScroll: true });
 const invite = useForm({ email: '', role: 'member' });
 const setMcp = (mcp_enabled) => router.put(base.value, { mcp_enabled }, { preserveScroll: true });
+const Dot = (props) => h('span', { class: `size-3! rounded-full ${props.class}` });
+const colors = FOLDER_COLORS.map(([label, color], value) => ({ value, label, color, icon: Dot }));
+const saveLabel = (l, data) => router.patch(`${base.value}/labels/${l.id}`, data, { preserveScroll: true, onError: (e) => toast(Object.values(e)[0], 'error') });
+const renameLabel = (l, input) => {
+    const name = input.value.trim();
+    if (!name) input.value = l.name;
+    else if (name !== l.name) saveLabel(l, { name });
+};
+const removeLabel = async (l) =>
+    (await ask(`Xoá nhãn “${l.name}”?`, 'Nhãn được gỡ khỏi mọi việc. Các việc vẫn còn.', 'Xoá nhãn')) && router.delete(`${base.value}/labels/${l.id}`, { preserveScroll: true });
 const removal = useForm({ confirm: '' });
 const copied = ref(null);
 
@@ -69,7 +80,7 @@ const copy = async (i) => {
 
         <section v-if="canManage" class="card p-5">
             <h2>Mời người mới</h2>
-            <p class="text-muted-foreground mt-1">Người đã có tài khoản FoUp sẽ thấy thông báo ngay trong app. Người chưa có thì bạn gửi liên kết; liên kết dùng được trong 7 ngày và chỉ với đúng email đó.</p>
+            <p class="text-muted-foreground mt-1">{{ page.props.mail ? 'FoUp gửi lời mời qua email.' : 'Máy chủ chưa cài đặt gửi email, nên bạn tự sao chép liên kết để gửi.' }} Người đã xác minh email đó cũng thấy lời mời ngay trong app. Liên kết dùng được trong 7 ngày và chỉ với đúng email đó.</p>
             <form class="mt-4 flex flex-wrap items-start gap-2" @submit.prevent="invite.post(`${base}/invitations`, { preserveScroll: true, onSuccess: () => invite.reset() })">
                 <div class="min-w-56 flex-1">
                     <input v-model="invite.email" type="email" aria-label="Email" placeholder="email@congty.vn" required class="field" :aria-invalid="!!invite.errors.email" />
@@ -101,6 +112,18 @@ const copy = async (i) => {
             <DrawingPicker kind="workspaces" label="Chọn icon workspace" upload :current="ws.icon?.includes('/') ? null : drawingIndex(ws.icon ?? ws.id)" @pick="saveIcon({ drawing: $event })" @file="saveIcon({ file: $event })">Đổi icon</DrawingPicker>
         </section>
 
+        <section v-if="canManage && labels.length" class="card p-5">
+            <h2>Nhãn</h2>
+            <p class="text-muted-foreground mt-1">Dùng chung cho mọi dự án. Tạo nhãn mới ngay trong một việc.</p>
+            <ul class="mt-3 grid gap-1">
+                <li v-for="l in labels" :key="l.id" class="flex items-center gap-1">
+                    <Picker variant="icon" :label="`Màu của ${l.name}`" :options="colors" :model-value="l.color" @update:model-value="saveLabel(l, { color: $event })" />
+                    <input :value="l.name" :aria-label="`Tên nhãn ${l.name}`" placeholder="Tên nhãn" maxlength="40" class="field h-8 min-w-0 flex-1" @change="renameLabel(l, $event.target)" @keydown.enter.prevent="$event.target.blur()" />
+                    <button class="btn btn-danger btn-sm" :aria-label="`Xoá nhãn ${l.name}`" @click="removeLabel(l)">Xoá</button>
+                </li>
+            </ul>
+        </section>
+
         <section v-if="canManage" class="card flex flex-wrap items-center gap-4 p-5">
             <div class="min-w-48 flex-1">
                 <h2>Đồng bộ ClickUp</h2>
@@ -122,7 +145,7 @@ const copy = async (i) => {
         </form>
 
         <form v-if="isOwner" class="card border-destructive/40 grid gap-4 p-5" @submit.prevent="removal.delete(base)">
-            <div><h2>Xoá workspace</h2><p class="text-muted-foreground mt-1">Xoá vĩnh viễn mọi dự án, việc, tài liệu và bình luận.</p></div>
+            <div><h2>Xoá workspace</h2><p class="text-muted-foreground mt-1">Workspace biến mất với mọi người. Bạn khôi phục được trong 30 ngày, ở trang Tạo workspace.</p></div>
             <Field v-model="removal.confirm" :label="`Nhập “${ws.name}” để xác nhận`" :placeholder="ws.name" class="max-w-sm" :error="removal.errors.confirm" autocomplete="off" />
             <button class="btn btn-destructive justify-self-start" :disabled="removal.confirm !== ws.name || removal.processing">Xoá workspace</button>
         </form>

@@ -3,17 +3,22 @@
 namespace App\Http\Controllers;
 
 use App\Models\Invitation;
+use App\Models\Label;
 use App\Models\Task;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Notifications\WorkspaceInvite;
 use App\Support\IconUpload;
+use App\Support\Mailing;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
+use Throwable;
 
 class WorkspaceController extends Controller
 {
@@ -24,13 +29,21 @@ class WorkspaceController extends Controller
         return $workspace ? redirect()->route('workspace', $workspace) : Inertia::render('Home');
     }
 
+    public function create(Request $request)
+    {
+        return Inertia::render('WorkspaceCreate', [
+            'trashed' => $request->user()->workspaces()->onlyTrashed()->wherePivot('role', 'owner')->latest('workspaces.deleted_at')->get()
+                ->map(fn (Workspace $w) => [...$w->only('id', 'name', 'icon'), 'days' => max(0, (int) ceil(now()->diffInDays($w->deleted_at->addDays(TrashController::DAYS))))]),
+        ]);
+    }
+
     public function store(Request $request)
     {
         $data = $request->validate(['name' => 'required|string|max:80']);
 
         $workspace = DB::transaction(function () use ($data, $request) {
             $slug = Str::slug($data['name']) ?: 'workspace';
-            if (Workspace::where('slug', $slug)->exists()) {
+            if (Workspace::withTrashed()->where('slug', $slug)->exists()) {
                 $slug .= '-'.Str::lower(Str::random(5));
             }
             $workspace = Workspace::create(['name' => $data['name'], 'slug' => $slug]);
@@ -74,6 +87,7 @@ class WorkspaceController extends Controller
         return Inertia::render('WorkspaceSettings', [
             'members' => $workspace->members()->orderBy('name')->get()
                 ->map(fn (User $u) => ['id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'avatar' => $u->avatar, 'role' => $u->pivot->role]),
+            'labels' => $canManage ? $workspace->labels()->get(['id', 'name', 'color']) : [],
             'mcpEnabled' => $workspace->mcp_enabled,
             'invitations' => $canManage
                 ? $workspace->invitations()->where('expires_at', '>', now())->latest()->get()
@@ -114,12 +128,31 @@ class WorkspaceController extends Controller
     {
         Gate::authorize('own', $workspace);
         $request->validate(['confirm' => ['required', Rule::in([$workspace->name])]]);
-        $icons = $workspace->folders()->pluck('icon')->push($workspace->icon);
         $workspace->delete();
-        $icons->each(fn (?string $icon) => IconUpload::delete($icon));
-        Inertia::flash('message', 'Đã xoá workspace');
+        Inertia::flash('message', 'Đã chuyển workspace vào thùng rác');
 
         return redirect('/');
+    }
+
+    public function updateLabel(Request $request, Workspace $workspace, Label $label)
+    {
+        Gate::authorize('manage', $workspace);
+        $label->update($request->validate([
+            'name' => ['sometimes', 'required', 'string', 'max:40', Rule::unique('labels')->where('workspace_id', $workspace->id)->ignore($label)],
+            'color' => 'sometimes|required|integer|between:0,'.(Label::COLORS - 1),
+        ]));
+        Inertia::flash('message', 'Đã lưu nhãn');
+
+        return back();
+    }
+
+    public function destroyLabel(Workspace $workspace, Label $label)
+    {
+        Gate::authorize('manage', $workspace);
+        $label->delete();
+        Inertia::flash('message', "Đã xoá nhãn {$label->name}");
+
+        return back();
     }
 
     public function updateMember(Request $request, Workspace $workspace, User $user)
@@ -151,10 +184,11 @@ class WorkspaceController extends Controller
         DB::transaction(function () use ($workspace, $user) {
             $this->lockMembers($workspace);
             abort_if($this->freshRole($workspace, $user) === 'owner', 403);
-            $projects = $workspace->projects()->pluck('id');
+            // Cả dự án và việc trong thùng rác, để khôi phục sau này không trả lại quyền.
+            $projects = $workspace->projects()->withTrashed()->pluck('id');
             DB::table('project_user')->whereIn('project_id', $projects)->where('user_id', $user->id)->delete();
             DB::table('task_user')->where('user_id', $user->id)
-                ->whereIn('task_id', Task::whereIn('project_id', $projects)->select('id'))->delete();
+                ->whereIn('task_id', Task::withTrashed()->whereIn('project_id', $projects)->select('id'))->delete();
             $workspace->members()->detach($user);
         });
 
@@ -184,12 +218,23 @@ class WorkspaceController extends Controller
             throw ValidationException::withMessages(['email' => 'Người này đã ở trong workspace.']);
         }
         // Mời lại cùng email thì thay liên kết cũ.
-        $workspace->invitations()->updateOrCreate(
+        $invitation = $workspace->invitations()->updateOrCreate(
             ['email' => $data['email']],
             ['role' => $data['role'], 'token' => Str::random(48), 'expires_at' => now()->addDays(7),
-                'invited_by' => $request->user()->id, 'user_id' => User::where('email', $data['email'])->value('id')],
+                'invited_by' => $request->user()->id],
         );
-        Inertia::flash('message', 'Đã tạo lời mời');
+        if (! Mailing::enabled()) {
+            Inertia::flash('message', 'Đã tạo lời mời');
+
+            return back();
+        }
+        try {
+            Notification::route('mail', $invitation->email)->notify(new WorkspaceInvite($invitation->load('workspace', 'inviter')));
+            Inertia::flash('message', "Đã gửi lời mời tới {$invitation->email}");
+        } catch (Throwable $e) {
+            report($e);
+            Inertia::flash('message', 'Đã tạo lời mời nhưng chưa gửi được thư. Hãy sao chép liên kết để gửi.');
+        }
 
         return back();
     }
@@ -205,7 +250,7 @@ class WorkspaceController extends Controller
 
     public function showInvite(Request $request, string $token)
     {
-        $invitation = Invitation::with('workspace', 'inviter')->where('token', $token)->where('expires_at', '>', now())->first();
+        $invitation = Invitation::with('workspace', 'inviter')->whereHas('workspace')->where('token', $token)->where('expires_at', '>', now())->first();
         $user = $request->user();
         if ($invitation && ! $user) {
             // Đăng nhập hoặc đăng ký xong thì quay lại đây.
@@ -254,6 +299,6 @@ class WorkspaceController extends Controller
 
     private function findInvite(string $token): Invitation
     {
-        return Invitation::with('workspace')->where('token', $token)->where('expires_at', '>', now())->firstOrFail();
+        return Invitation::with('workspace')->whereHas('workspace')->where('token', $token)->where('expires_at', '>', now())->firstOrFail();
     }
 }

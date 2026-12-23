@@ -1,36 +1,41 @@
 <script setup>
-import { Bold, Code, Heading1, Heading2, Italic, Link as LinkIcon, List, ListOrdered, Minus, Quote, Strikethrough } from '@lucide/vue';
+import { Bold, Code, Heading1, Heading2, ImagePlus, Italic, Link as LinkIcon, List, ListOrdered, Minus, Quote, Strikethrough } from '@lucide/vue';
 import { Extension, InputRule } from '@tiptap/core';
+import Image from '@tiptap/extension-image';
 import { Placeholder } from '@tiptap/extensions';
 import { Markdown } from '@tiptap/markdown';
 import StarterKit from '@tiptap/starter-kit';
 import { EditorContent, useEditor } from '@tiptap/vue-3';
 import { Marked } from 'marked';
+import { usePage } from '@inertiajs/vue3';
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import { toast, uploadFile } from '../lib';
 
 /**
  * Soạn thảo và hiển thị rich text (HTML). Phát `change` mỗi lần gõ và `save` khi rời ô nếu có sửa.
  * Khi chỉ xem cũng dựng qua Tiptap, nên không bao giờ chèn HTML thô vào trang.
  */
-const props = defineProps({ html: String, editable: Boolean, label: String, placeholder: String, plain: Boolean, autofocus: Boolean });
+const props = defineProps({ html: String, editable: Boolean, label: String, placeholder: String, plain: Boolean, autofocus: Boolean, upload: String });
 const emit = defineEmits(['change', 'save']);
+const page = usePage().props;
 let dirty = false;
 const flush = () => {
     if (!dirty) return;
     dirty = false;
     emit('save', editor.value.getHTML());
 };
-const fullUrl = (url) => (/^(https?:|mailto:|tel:)/i.test(url) ? url : `https://${url}`);
+const fullUrl = (url) => (/^(https?:|mailto:|tel:|\/files\/\d+$)/i.test(url) ? url : `https://${url}`);
+const isUpload = (url) => /^\/files\/\d+$/.test(url);
 const escapeHtml = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 /**
  * Markdown sang HTML; Tiptap chỉ giữ thẻ nó hiểu, nên thứ chưa hỗ trợ được đổi sang dạng gần nhất để không mất chữ:
- * bảng thành khối mã, ảnh thành liên kết, ô tích thành ☐/☑, tiêu đề cấp 4–6 thành cấp 3.
+ * bảng thành khối mã, ảnh từ nơi khác thành liên kết, ô tích thành ☐/☑, tiêu đề cấp 4–6 thành cấp 3.
  */
 const markdown = new Marked({
     walkTokens: (t) => t.type === 'heading' && (t.depth = Math.min(t.depth, 3)),
     renderer: {
         table: ({ raw }) => `<pre><code>${escapeHtml(raw.trim())}</code></pre>`,
-        image: ({ href, text }) => `<a href="${escapeHtml(href).replace(/"/g, '&quot;')}">${escapeHtml(text || href)}</a>`,
+        image: ({ href, text }) => isUpload(href) ? `<img src="${href}" alt="${escapeHtml(text).replace(/"/g, '&quot;')}">` : `<a href="${escapeHtml(href).replace(/"/g, '&quot;')}">${escapeHtml(text || href)}</a>`,
         checkbox: ({ checked }) => (checked ? '☑ ' : '☐ '),
         html: ({ text }) => escapeHtml(text),
     },
@@ -55,6 +60,8 @@ const editor = useEditor({
     autofocus: props.autofocus && 'start',
     extensions: [
         StarterKit.configure({ heading: { levels: [1, 2, 3] }, link: { openOnClick: !props.editable, defaultProtocol: 'https' } }),
+        // Ảnh từ trang khác bị bỏ: chúng có thể mất, hoặc báo cho người lạ biết ai đang đọc.
+        Image.extend({ parseHTML: () => [{ tag: 'img[src^="/files/"]' }] }),
         Markdown,
         LinkInput,
         Placeholder.configure({ placeholder: props.placeholder ?? '' }),
@@ -65,11 +72,19 @@ const editor = useEditor({
         // Dán chữ thuần có ký hiệu Markdown thì chuyển thành định dạng. VS Code kèm HTML tô màu mã, nên bỏ qua HTML đó.
         handlePaste: (_, e) => {
             const data = e.clipboardData;
+            if (data?.files.length && props.upload) return addFiles(data.files), true;
             const text = data?.getData('text/plain') ?? '';
             const hasHtml = data?.types.includes('text/html') && !data.types.includes('vscode-editor-data');
             if (hasHtml || editor.value.isActive('codeBlock') || !looksLikeMarkdown(text)) return false;
             const { isEmpty, commands } = editor.value;
             return isEmpty ? commands.setContent(fromMarkdown(text)) : commands.insertContent(fromMarkdown(text));
+        },
+        handleDrop: (view, e) => {
+            if (!e.dataTransfer?.files.length || !props.upload) return false;
+            const at = view.posAtCoords({ left: e.clientX, top: e.clientY });
+            if (at) editor.value.commands.setTextSelection(at.pos);
+            addFiles(e.dataTransfer.files);
+            return true;
         },
         attributes: props.editable ? { role: 'textbox', 'aria-multiline': 'true', 'aria-label': props.label } : {},
     },
@@ -89,6 +104,24 @@ watch(() => props.html, (html) => {
     if (source.value !== null) source.value = editor.value.getMarkdown();
 });
 
+const uploading = ref(0);
+const addFiles = async (files) => {
+    for (const file of [...files]) {
+        uploading.value++;
+        try {
+            const { url, name, image } = await uploadFile(props.upload, file, page.maxUpload);
+            if (editor.value.isDestroyed) return;
+            editor.value.commands.insertContent(image
+                // Đoạn trống theo sau để con trỏ rời khỏi ảnh; không thì chữ gõ tiếp sẽ thay mất ảnh đang được chọn.
+                ? [{ type: 'image', attrs: { src: url, alt: name } }, { type: 'paragraph' }]
+                : [{ type: 'text', text: name, marks: [{ type: 'link', attrs: { href: url } }] }, { type: 'text', text: ' ' }]);
+        } catch (e) {
+            toast(e.message, 'error');
+        } finally {
+            uploading.value--;
+        }
+    }
+};
 const chain = () => editor.value.chain().focus();
 const tools = [
     [Bold, 'Đậm', 'bold', () => chain().toggleBold().run()],
@@ -138,6 +171,8 @@ const applyLink = () => {
         <div v-if="editable && editor" role="toolbar" aria-label="Định dạng" class="flex flex-wrap gap-0.5 border-b p-1" :class="plain && 'bg-background sticky top-26 z-[5] -mx-1 mb-4 sm:top-28 lg:top-14'" @mousedown.prevent>
             <button v-for="t in tools" :key="t.label" type="button" class="rt-tool" :class="{ 'is-active': t.active && editor.isActive(...t.active) }" :aria-pressed="t.active ? editor.isActive(...t.active) : null" :aria-label="t.label" :title="t.label" :disabled="source !== null" @click="t.run"><component :is="t.icon" /></button>
             <button type="button" class="rt-tool" :class="{ 'is-active': editor.isActive('link') }" aria-label="Liên kết" title="Liên kết" :aria-expanded="linking" :disabled="source !== null" @click="openLink"><LinkIcon /></button>
+            <label v-if="upload" class="rt-tool cursor-pointer" title="Chèn ảnh hoặc tệp" @mousedown.stop><ImagePlus /><input type="file" multiple class="sr-only" aria-label="Chèn ảnh hoặc tệp" :disabled="source !== null" @change="addFiles($event.target.files); $event.target.value = ''" /></label>
+            <span v-if="uploading" role="status" class="text-muted-foreground self-center px-1 text-xs">Đang tải lên…</span>
             <button type="button" class="rt-tool ml-auto w-auto! px-2 text-xs font-medium" :class="{ 'is-active': source !== null }" :aria-pressed="source !== null" title="Xem và sửa bằng mã Markdown" @click="toggleSource">Markdown</button>
         </div>
         <div v-if="linking" class="flex gap-2 border-b p-2">

@@ -14,6 +14,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Sleep;
 use Inertia\Testing\AssertableInertia as Page;
 use Tests\TestCase;
@@ -32,6 +33,9 @@ class ClickUpTest extends TestCase
     private array $tasks = [];
 
     private array $comments = [];
+
+    /** @var array<string, array> nhãn và tệp, chỉ có khi hỏi từng việc */
+    private array $details = [];
 
     private int $limited = 0;
 
@@ -75,6 +79,11 @@ class ClickUpTest extends TestCase
     private function respond(Request $r)
     {
         $this->assertSame('GET', $r->method(), 'không được ghi vào ClickUp');
+        if (str_ends_with((string) parse_url($r->url(), PHP_URL_HOST), '.clickup-attachments.com')) {
+            $this->assertSame([], $r->header('Authorization'), 'không gửi mã API tới máy chủ tệp');
+
+            return str_contains($r->url(), 'hong') ? Http::response('', 404) : Http::response('nội dung tệp');
+        }
         if ($r->header('Authorization')[0] !== 'pk_good') {
             return Http::response(['err' => 'Token invalid'], 401);
         }
@@ -97,6 +106,7 @@ class ClickUpTest extends TestCase
             ],
             preg_match('~^task/(\w+)/comment$~', $path, $m) === 1 => ['comments' => $this->comments[$m[1]] ?? []],
             $path === 'comment/1/reply' => ['comments' => [['id' => '3', 'comment_text' => 'trả lời', 'date' => '1700000001500', 'user' => ['username' => 'Own', 'email' => 'owner@x.vn']]]],
+            preg_match('~^task/(\w+)$~', $path, $m) === 1 => $this->details[$m[1]] ?? [],
             default => ['spaces' => [], 'folders' => [], 'lists' => [], 'tasks' => [], 'last_page' => true],
         });
     }
@@ -183,7 +193,32 @@ class ClickUpTest extends TestCase
         (new SyncClickUp($this->w->clickup->id))->handle();
         $this->assertSame(0, Project::count());
         $this->sync();
-        $this->assertSame(3, Task::count());
+        $this->assertSame(3, Project::sole()->tasks()->count());
+    }
+
+    public function test_tags_and_files_come_once_and_only_from_clickup(): void
+    {
+        Storage::fake('local');
+        $file = fn (string $id, string $url, int $size = 20) => ['id' => $id, 'title' => "{$id}.txt", 'url' => $url, 'size' => $size];
+        $this->details['a'] = ['tags' => [['name' => 'gấp']], 'attachments' => [
+            $file('tot', 'https://t9.p.clickup-attachments.com/tot.txt'),
+            $file('hong', 'https://t9.p.clickup-attachments.com/hong.txt'),
+            $file('lon', 'https://t9.p.clickup-attachments.com/lon.txt', 999999999),
+            $file('la', 'https://clickup-attachments.com.ke-xau.vn/x'),
+            $file('noibo', 'http://169.254.169.254/x'),
+        ]];
+        $this->sync();
+        $task = Task::firstWhere('title', 'Gốc');
+        $this->assertSame(['tot.txt'], $task->files()->pluck('name')->all());
+        $this->assertSame('nội dung tệp', Storage::disk('local')->get($task->files()->sole()->path));
+        $this->assertSame(['gấp'], $task->labels()->pluck('name')->all());
+
+        $this->tasks['a']['date_updated'] = '1700000090000';
+        $task->labels()->attach($this->w->labels()->create(['name' => 'ở FoUp', 'color' => 1]));
+        $this->sync();
+        $this->assertSame(1, $task->files()->count());
+        $this->assertSame(2, $task->labels()->count());
+        $this->assertSame('idle', $this->w->clickup()->first()->status);
     }
 
     public function test_private_space_stays_private_and_disconnect_stops_sync(): void

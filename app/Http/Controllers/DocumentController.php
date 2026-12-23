@@ -49,7 +49,7 @@ class DocumentController extends Controller
         Gate::authorize('contribute', $project);
         abort_unless($this->canDelete($document, $project, $request), 403);
         $document->delete();
-        Inertia::flash('message', 'Đã xoá tài liệu');
+        Inertia::flash('message', 'Đã chuyển tài liệu vào thùng rác');
 
         return redirect()->route('document', [$workspace, $project->key]);
     }

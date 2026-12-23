@@ -31,7 +31,45 @@ export const drawingIndex = (n) => ((((+n - 1) % DRAWINGS) + DRAWINGS) % DRAWING
 export const drawing = (kind, n) => `/brand/${kind}/${drawingIndex(n)}.webp`;
 
 /** Câu mô tả một dòng trong hộp thư, sau tên người thực hiện. */
-export const inboxText = (i) => ({ status: 'đã chuyển trạng thái', assigned: 'đã giao việc cho bạn', comment: 'đã bình luận' })[i.type];
+export const inboxText = (i) => ({ status: 'đã chuyển trạng thái', assigned: 'đã giao việc cho bạn', comment: 'đã bình luận', mention: 'đã nhắc tới bạn' })[i.type];
+
+export const REPEATS = [['', 'Không lặp'], ['daily', 'Hằng ngày'], ['weekdays', 'Ngày làm việc'], ['weekly', 'Hằng tuần'], ['monthly', 'Hằng tháng'], ['yearly', 'Hằng năm']].map(([value, label]) => ({ value: value || 'none', label }));
+export const repeatLabel = (v) => find(REPEATS, v ?? 'none').label;
+
+/** Bỏ dấu và viết thường, để tìm “binh” ra “Bình”. */
+export const plain = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
+
+export const fileSize = (bytes) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toLocaleString('vi', { maximumFractionDigits: 1 })} MB`);
+
+/** Tải một tệp lên cho trình soạn thảo; trả về {url, name, image}. Lỗi thì ném Error có lời giải thích. */
+export const uploadFile = async (url, file, max) => {
+    if (file.size > max) throw new Error(`${file.name} vượt quá ${fileSize(max)}`);
+    const body = new FormData();
+    body.append('file', file);
+    const token = decodeURIComponent(document.cookie.match(/XSRF-TOKEN=([^;]+)/)?.[1] ?? '');
+    const response = await fetch(url, { method: 'POST', body, headers: { Accept: 'application/json', 'X-XSRF-TOKEN': token } }).catch(() => null);
+    if (response?.ok) return response.json();
+    const reason = response?.status === 422 ? (await response.json()).message : 'Hãy thử lại.';
+    throw new Error(`Chưa tải được ${file.name}. ${reason}`);
+};
+
+/** Một dòng lịch sử của việc, sau tên người sửa. */
+export const eventText = ({ field, old, new: now }) => {
+    const option = (list) => find(list, now)?.label;
+    const pair = (add, drop) => [now && `${add} ${now}`, old && `${drop} ${old}`].filter(Boolean).join(', ');
+    return {
+        title: () => `đổi tên thành “${now}”`,
+        description: () => 'sửa mô tả',
+        status: () => `chuyển từ “${find(STATUSES, old)?.label}” sang “${option(STATUSES)}”`,
+        priority: () => (now === 'none' ? 'bỏ ưu tiên' : `đặt ưu tiên “${option(PRIORITIES)}”`),
+        start_date: () => (now ? `đặt ngày bắt đầu ${day(now)}` : 'bỏ ngày bắt đầu'),
+        due_date: () => (now ? `đặt hạn chót ${day(now)}` : 'bỏ hạn chót'),
+        repeat: () => (now ? `đặt lặp lại ${repeatLabel(now).toLowerCase()}` : 'tắt lặp lại'),
+        assignees: () => pair('giao cho', 'bỏ'),
+        labels: () => pair('gắn nhãn', 'gỡ nhãn'),
+        files: () => pair('đính kèm', 'xoá tệp'),
+    }[field]?.() ?? 'sửa việc';
+};
 
 /** Ngày hôm nay theo giờ máy, dạng YYYY-MM-DD để so sánh trực tiếp với due_date. */
 export const today = () => new Date().toLocaleDateString('sv');

@@ -1,14 +1,17 @@
 <script setup>
-import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
+import { computed } from 'vue';
 import Avatar from '../Components/Avatar.vue';
 import { setTheme, theme, THEMES } from '../theme';
 import DrawingPicker from '../Components/DrawingPicker.vue';
 import Field from '../Components/Field.vue';
-import { drawingIndex } from '../lib';
+import { drawingIndex, toast } from '../lib';
 
 const page = usePage();
 const { id, name, email, avatar } = page.props.user;
-const form = useForm({ name, email, avatar });
+const form = useForm({ name, email, avatar, current_password: '' });
+const newEmail = computed(() => form.email.trim().toLowerCase() !== page.props.user.email.toLowerCase());
+const resend = () => router.post('/email/verify', {}, { preserveScroll: true, onError: (e) => toast(Object.values(e)[0], 'error') });
 const secret = useForm({ password: '', current_password: '' });
 const savePassword = () =>
     // Gửi kèm thông tin đang lưu, không phải phần đang sửa dở ở ô bên cạnh.
@@ -20,7 +23,7 @@ const savePassword = () =>
     <Head title="Tài khoản" />
     <header class="page-header"><h1 class="text-base">Tài khoản</h1></header>
     <div class="page-grid">
-        <form class="card grid gap-5 p-5" @submit.prevent="form.put('/account', { preserveScroll: true })">
+        <form class="card grid gap-5 p-5" @submit.prevent="form.put('/account', { preserveScroll: true, onSuccess: () => form.reset('current_password') })">
             <h2>Hồ sơ</h2>
             <div class="flex items-center gap-4">
                 <Avatar :user="{ id, avatar: form.avatar }" class="size-16!" />
@@ -30,6 +33,8 @@ const savePassword = () =>
                 <Field v-model="form.name" label="Tên" placeholder="Nguyễn Văn A" required maxlength="255" autocomplete="name" :error="form.errors.name" />
                 <Field v-model="form.email" label="Email" placeholder="ban@congty.vn" type="email" required autocomplete="email" :error="form.errors.email" />
             </div>
+            <Field v-if="newEmail" v-model="form.current_password" label="Mật khẩu hiện tại" placeholder="Nhập mật khẩu đang dùng" type="password" required autocomplete="current-password" hint="Cần để đổi email, vì liên kết đặt lại mật khẩu gửi tới đó." :error="form.errors.current_password" />
+            <p v-else-if="!page.props.user.verified" class="bg-warning/10 rounded-lg p-3">Email này chưa được xác minh, nên bạn chưa thấy lời mời trong FoUp. <button v-if="page.props.mail" type="button" class="text-primary font-medium hover:underline" @click="resend">Gửi lại thư xác minh</button><template v-else>Bạn vẫn vào được workspace bằng liên kết mời.</template></p>
             <button class="btn btn-primary justify-self-start" :disabled="form.processing">Lưu tài khoản</button>
         </form>
 

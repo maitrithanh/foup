@@ -23,12 +23,14 @@ class GetTask extends FoupTool
     public function handle(Request $request): Response
     {
         $task = $this->task($request->get('workspace'), $request->get('task'));
-        $task->load(['parent:id,number', 'subtasks', 'assignees:id,name', 'comments.user:id,name']);
+        $task->load(['parent:id,number', 'subtasks', 'assignees:id,name', 'labels', 'files', 'comments.user:id,name']);
         $key = $task->project->key;
 
         return Response::json([
             'task' => "$key-{$task->number}",
-            ...$task->only('title', 'description', 'status', 'priority'),
+            ...$task->only('title', 'description', 'status', 'priority', 'repeat'),
+            'labels' => $task->labels->pluck('name'),
+            'files' => $task->files->map->only('name', 'size'),
             'start_date' => $task->start_date?->toDateString(),
             'due_date' => $task->due_date?->toDateString(),
             'assignees' => $task->assignees->map->only('id', 'name'),

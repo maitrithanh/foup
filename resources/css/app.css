@@ -187,6 +187,12 @@
     .rich a {
         @apply text-primary underline underline-offset-2;
     }
+    .rich img {
+        @apply h-auto max-w-full rounded-lg border;
+    }
+    .rich img.ProseMirror-selectednode {
+        @apply ring-ring ring-2;
+    }
     .rich blockquote {
         @apply text-muted-foreground border-l-2 pl-3;
     }

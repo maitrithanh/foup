@@ -1,13 +1,17 @@
 <?php
 
 use App\Http\Controllers\AdminController;
+use App\Http\Controllers\AttachmentController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ClickUpController;
 use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\FolderController;
 use App\Http\Controllers\McpController;
+use App\Http\Controllers\PasswordController;
 use App\Http\Controllers\ProjectController;
+use App\Http\Controllers\SearchController;
 use App\Http\Controllers\TaskController;
+use App\Http\Controllers\TrashController;
 use App\Http\Controllers\WorkspaceController;
 use App\Models\InboxItem;
 use Illuminate\Http\Request;
@@ -17,7 +21,11 @@ use Inertia\Inertia;
 Route::middleware('guest')->group(function () {
     Route::inertia('/login', 'Auth', ['mode' => 'login'])->name('login');
     Route::inertia('/register', 'Auth', ['mode' => 'register']);
+    Route::inertia('/forgot-password', 'Password', ['token' => null]);
+    Route::get('/reset-password/{token}', fn (string $token) => Inertia::render('Password', ['token' => $token]))->name('password.reset');
     Route::middleware('throttle:10,1')->group(function () {
+        Route::post('/forgot-password', [PasswordController::class, 'request']);
+        Route::post('/reset-password', [PasswordController::class, 'reset']);
         Route::post('/login', [AuthController::class, 'login']);
         Route::post('/register', [AuthController::class, 'register']);
     });
@@ -28,6 +36,11 @@ Route::get('/invites/{token}', [WorkspaceController::class, 'showInvite'])->midd
 
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
+    Route::get('/email/verify/{id}/{hash}', [PasswordController::class, 'verify'])->middleware(['signed:relative', 'throttle:10,1'])->name('verification.verify');
+    Route::post('/email/verify', [PasswordController::class, 'resend'])->middleware('throttle:3,1');
+    Route::get('/files/{attachment}', [AttachmentController::class, 'show'])->whereNumber('attachment');
+    Route::delete('/files/{attachment}', [AttachmentController::class, 'destroy'])->whereNumber('attachment');
+
     Route::inertia('/account', 'Account');
     Route::put('/account', [AuthController::class, 'updateAccount']);
 
@@ -43,7 +56,9 @@ Route::middleware('auth')->group(function () {
     Route::delete('/account/mcp/{token}', [McpController::class, 'destroy'])->whereNumber('token');
 
     Route::get('/', [WorkspaceController::class, 'home']);
-    Route::inertia('/workspaces/new', 'WorkspaceCreate');
+    Route::get('/workspaces/new', [WorkspaceController::class, 'create']);
+    Route::post('/workspaces/{id}/restore', [TrashController::class, 'restoreWorkspace'])->whereNumber('id');
+    Route::delete('/workspaces/{id}', [TrashController::class, 'destroyWorkspace'])->whereNumber('id');
     Route::post('/workspaces', [WorkspaceController::class, 'store']);
     Route::post('/invites/{token}', [WorkspaceController::class, 'acceptInvite']);
     Route::delete('/invites/{token}', [WorkspaceController::class, 'declineInvite']);
@@ -56,6 +71,12 @@ Route::middleware('auth')->group(function () {
     Route::prefix('w/{workspace}')->middleware('can:view,workspace')->group(function () {
         Route::get('/', [WorkspaceController::class, 'show'])->name('workspace');
         Route::get('/settings', [WorkspaceController::class, 'settings']);
+        Route::get('/search', SearchController::class)->middleware('throttle:120,1');
+        Route::get('/trash', [TrashController::class, 'index']);
+        Route::post('/trash/{type}/{id}', [TrashController::class, 'restore'])->whereIn('type', ['task', 'document', 'project'])->whereNumber('id');
+        Route::delete('/trash/{type}/{id}', [TrashController::class, 'destroy'])->whereIn('type', ['task', 'document', 'project'])->whereNumber('id');
+        Route::patch('/labels/{label}', [WorkspaceController::class, 'updateLabel'])->scopeBindings();
+        Route::delete('/labels/{label}', [WorkspaceController::class, 'destroyLabel'])->scopeBindings();
         Route::put('/', [WorkspaceController::class, 'update']);
         Route::post('/icon', [WorkspaceController::class, 'updateIcon']);
         Route::delete('/', [WorkspaceController::class, 'destroy']);
@@ -90,9 +111,11 @@ Route::middleware('auth')->group(function () {
             });
             Route::get('/{task:number?}', [ProjectController::class, 'show'])->name('project')->scopeBindings();
             Route::post('/tasks', [TaskController::class, 'store']);
+            Route::post('/files', [AttachmentController::class, 'store']);
             Route::scopeBindings()->group(function () {
                 Route::patch('/{task:number}', [TaskController::class, 'update']);
                 Route::delete('/{task:number}', [TaskController::class, 'destroy']);
+                Route::post('/{task:number}/files', [AttachmentController::class, 'attach']);
                 Route::post('/{task:number}/comments', [TaskController::class, 'comment']);
                 Route::delete('/{task:number}/comments/{comment}', [TaskController::class, 'deleteComment']);
             });

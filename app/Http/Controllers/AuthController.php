@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
@@ -36,6 +37,7 @@ class AuthController extends Controller
         ]));
         Auth::login($user);
         $request->session()->regenerate();
+        defer(fn () => $user->sendEmailVerificationNotification());
         Inertia::flash('message', 'Đã tạo tài khoản');
 
         return redirect()->intended('/');
@@ -54,18 +56,24 @@ class AuthController extends Controller
     public function updateAccount(Request $request)
     {
         $user = $request->user();
+        $newEmail = Str::lower($request->string('email')) !== Str::lower($user->email);
         $data = $request->validate([
             'name' => 'required|string|max:255',
             'email' => ['required', 'email', 'max:255', Rule::unique('users')->ignore($user)],
             'avatar' => ['nullable', 'integer', 'between:1,'.User::DRAWINGS],
-            'current_password' => 'nullable|required_with:password|current_password',
+            // Đổi email là đổi luôn chỗ nhận liên kết đặt lại mật khẩu, nên cũng phải nhập mật khẩu.
+            'current_password' => [Rule::requiredIf($newEmail), 'nullable', 'required_with:password', 'current_password'],
             'password' => ['nullable', 'string', Password::min(8)],
         ]);
         $user->fill(Arr::only($data, ['name', 'email', 'avatar']));
         if ($data['password'] ?? null) {
             $user->password = $data['password'];
         }
+        if ($newEmail) {
+            $user->email_verified_at = null;
+        }
         $user->save();
+        $newEmail && defer(fn () => $user->sendEmailVerificationNotification());
         // AuthenticateSession so hash này; cập nhật để phiên hiện tại không bị đăng xuất.
         Auth::login($user);
         Inertia::flash('message', 'Đã lưu tài khoản');

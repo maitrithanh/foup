@@ -2,16 +2,29 @@
 
 namespace App\Models;
 
+use App\Support\IconUpload;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Storage;
 
 #[Fillable(['name', 'slug', 'mcp_enabled'])]
 class Workspace extends Model
 {
+    use SoftDeletes;
+
+    protected static function booted(): void
+    {
+        static::forceDeleting(function (self $workspace) {
+            $workspace->projects()->withTrashed()->pluck('id')->each(fn (int $id) => Storage::disk('local')->deleteDirectory(Attachment::directory($id)));
+            $workspace->folders()->pluck('icon')->push($workspace->icon)->each(fn (?string $icon) => IconUpload::delete($icon));
+        });
+    }
+
     /** Vai trò có thể gán; 'owner' chỉ đổi qua chuyển quyền sở hữu. */
     public const ROLES = ['admin', 'member', 'guest'];
 
@@ -37,6 +50,11 @@ class Workspace extends Model
     public function projects(): HasMany
     {
         return $this->hasMany(Project::class);
+    }
+
+    public function labels(): HasMany
+    {
+        return $this->hasMany(Label::class)->orderBy('name');
     }
 
     public function folders(): HasMany

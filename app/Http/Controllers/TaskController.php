@@ -21,12 +21,12 @@ class TaskController extends Controller
             'title' => 'required|string|max:255',
             'status' => [Rule::in(Task::STATUSES)],
             // Chỉ một cấp việc con.
-            'parent_id' => ['nullable', Rule::exists('tasks', 'id')->where('project_id', $project->id)->whereNull('parent_id')],
+            'parent_id' => ['nullable', Rule::exists('tasks', 'id')->where('project_id', $project->id)->whereNull('parent_id')->whereNull('deleted_at')],
         ]);
         // Cùng một giao dịch: chi tiết không hợp lệ thì không tạo việc dở dang.
         DB::transaction(fn () => $project->updateTask(
             $project->addTask($request->user(), $data),
-            $request->only('description', 'priority', 'assignee_ids', 'start_date', 'due_date'),
+            $request->only('description', 'priority', 'assignee_ids', 'labels', 'repeat', 'start_date', 'due_date'),
             $request->user(),
         ));
         Inertia::flash('message', 'Đã thêm việc');
@@ -37,7 +37,9 @@ class TaskController extends Controller
     public function update(Request $request, Workspace $workspace, Project $project, Task $task)
     {
         Gate::authorize('contribute', $project);
-        $project->updateTask($task, $request->all(), $request->user());
+        if ($next = $project->updateTask($task, $request->all(), $request->user())) {
+            Inertia::flash('message', "Đã tạo lượt kế tiếp, hạn {$next->due_date->format('j/n/Y')}");
+        }
 
         // Thông báo do Project.vue tạo, vì ở đó có sẵn nhãn của trạng thái và ưu tiên.
         return $request->boolean('close') ? redirect()->route('project', [$workspace, $project->key]) : back();
@@ -48,7 +50,7 @@ class TaskController extends Controller
         Gate::authorize('contribute', $project);
         abort_unless($task->creator_id === $request->user()->id || Gate::allows('manage', $project), 403);
         $task->delete();
-        Inertia::flash('message', 'Đã xoá việc');
+        Inertia::flash('message', 'Đã chuyển việc vào thùng rác');
 
         return redirect()->route('project', [$workspace, $project->key]);
     }
@@ -56,7 +58,7 @@ class TaskController extends Controller
     public function comment(Request $request, Workspace $workspace, Project $project, Task $task)
     {
         Gate::authorize('view', $project);
-        $task->addComment($request->user(), $request->all());
+        $task->addComment($request->user(), $request->only('body'), $request->file('files') ?? []);
         Inertia::flash('message', 'Đã gửi bình luận');
 
         return back();

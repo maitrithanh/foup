@@ -15,6 +15,7 @@ import Icon from './Icon.vue';
 import Inbox from './Inbox.vue';
 import Picker from './Picker.vue';
 import PrivateSwitch from './PrivateSwitch.vue';
+import SearchDialog from './SearchDialog.vue';
 import SidebarProject from './SidebarProject.vue';
 import WorkspaceIcon from './WorkspaceIcon.vue';
 
@@ -36,6 +37,9 @@ watch(() => page.props.inbox?.items, (now, before) => {
     const fresh = now?.[0];
     if (fresh?.unread && before && fresh.id > (before[0]?.id ?? 0)) toast(`${fresh.actor?.name ?? 'Ai đó'} ${inboxText(fresh)}: ${fresh.title}`);
 });
+
+const searching = ref(false);
+const resend = () => router.post('/email/verify', {}, { preserveScroll: true, preserveState: true, onError: (e) => toast(Object.values(e)[0], 'error') });
 
 const creating = ref(false);
 const form = useForm({ name: '', key: '', is_private: false, folder_id: null });
@@ -106,8 +110,10 @@ const nav = (href, exact = false) => {
             </DropdownMenuRoot>
 
             <nav v-if="ws" aria-label="Workspace" class="grid grid-cols-1 gap-0.5">
+                <button type="button" :class="nav('#')" @click="menuOpen = false; searching = true"><Icon name="search" />Tìm kiếm<kbd class="text-muted-foreground ml-auto font-sans text-xs font-normal opacity-70 pointer-coarse:hidden">Ctrl K</kbd></button>
                 <Link :href="`/w/${ws.slug}`" :class="nav(`/w/${ws.slug}`, true)"><Icon name="tasks" />Việc của tôi</Link>
                 <Link :href="`/w/${ws.slug}/settings`" :class="nav(`/w/${ws.slug}/settings`)"><Icon name="settings" />Thành viên và cài đặt</Link>
+                <Link :href="`/w/${ws.slug}/trash`" :class="nav(`/w/${ws.slug}/trash`)"><Icon name="trash" />Thùng rác</Link>
             </nav>
 
             <nav v-if="ws" aria-label="Dự án">
@@ -182,12 +188,16 @@ const nav = (href, exact = false) => {
         </aside>
 
         <!-- Từ cỡ lg khung này tự cuộn; scroll-region để Inertia đưa về đầu khi chuyển trang. -->
-        <main scroll-region class="bg-background min-w-0 lg:overflow-y-auto lg:rounded-xl lg:border lg:shadow-xs"><slot /></main>
+        <main scroll-region class="bg-background min-w-0 lg:overflow-y-auto lg:rounded-xl lg:border lg:shadow-xs">
+            <p v-if="page.props.mail && !page.props.user.verified" class="bg-warning/10 flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 pr-16 md:px-6"><span>Xác minh {{ page.props.user.email }} để nhận lời mời ngay trong FoUp.</span><button class="text-primary font-medium hover:underline" @click="resend">Gửi lại thư</button></p>
+            <slot />
+        </main>
 
         <!-- Một chỗ duy nhất cho mọi trang: nằm đè lên góc phải của header đang ghim. -->
         <Inbox class="max-lg:hidden! fixed! top-4.5 right-6 z-20" />
 
         <ConfirmDialog />
+        <SearchDialog v-if="ws" v-model="searching" :slug="ws.slug" />
         <FolderDialog v-if="canManage" v-model="folder" :workspace="ws" />
         <DialogRoot v-model:open="creating">
             <DialogPortal>

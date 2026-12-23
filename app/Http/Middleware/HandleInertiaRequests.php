@@ -2,9 +2,11 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Attachment;
 use App\Models\InboxItem;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Support\Mailing;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Inertia\Middleware;
@@ -17,7 +19,9 @@ class HandleInertiaRequests extends Middleware
     {
         return [
             ...parent::share($request),
-            'user' => fn () => $request->user()?->only('id', 'name', 'email', 'avatar', 'is_admin'),
+            'user' => fn () => ($user = $request->user()) ? [...$user->only('id', 'name', 'email', 'avatar', 'is_admin'), 'verified' => $user->hasVerifiedEmail()] : null,
+            'mail' => Mailing::enabled(),
+            'maxUpload' => Attachment::maxBytes(),
             'workspaces' => fn () => $request->user()?->workspaces()->orderBy('name')->get(['workspaces.id', 'name', 'slug', 'icon'])
                 ->map->only('id', 'name', 'slug', 'icon') ?? [],
             'invites' => fn () => $request->user()?->pendingInvitations()->map->summary() ?? [],

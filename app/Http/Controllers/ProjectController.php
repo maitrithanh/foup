@@ -45,27 +45,32 @@ class ProjectController extends Controller
                 'role' => $project->roleOf($user),
             ],
             // ponytail: tải mọi việc của dự án một lần, phân trang khi dự án vượt vài nghìn việc.
-            'tasks' => fn () => $project->tasks()->with(['assignees:id,name,avatar', 'parent:id,title'])
+            'tasks' => fn () => $project->tasks()->with(['assignees:id,name,avatar', 'labels:id,name,color', 'parent:id,title'])
                 ->orderBy('position')->orderBy('id')
-                ->get(['id', 'parent_id', 'number', 'title', 'status', 'priority', 'due_date', 'position']),
+                ->get(['id', 'parent_id', 'number', 'title', 'status', 'priority', 'due_date', 'repeat', 'position']),
             'assignable' => fn () => $project->assignableUsers(),
+            'viewers' => fn () => $project->viewers(),
+            'labels' => fn () => $workspace->labels()->get(['id', 'name', 'color']),
             'task' => fn () => $task ? $this->detail($task, $user, $project) : null,
         ]);
     }
 
     private function detail(Task $task, User $user, Project $project): array
     {
-        $task->load(['creator:id,name', 'assignees:id,name,avatar', 'parent:id,number,title', 'subtasks:id,parent_id,number,title,status', 'comments.user:id,name,avatar', 'clickup:id,task_id,clickup_id']);
+        $task->load(['creator:id,name', 'assignees:id,name,avatar', 'parent:id,number,title', 'subtasks:id,parent_id,number,title,status', 'comments.user:id,name,avatar', 'comments.files', 'files', 'events.user:id,name', 'labels:id,name,color', 'clickup:id,task_id,clickup_id']);
         $isAdmin = $project->roleOf($user) === 'admin';
 
         return [
-            ...$task->only('id', 'number', 'title', 'description', 'status', 'priority', 'assignees', 'creator', 'parent', 'subtasks', 'created_at'),
+            ...$task->only('id', 'number', 'title', 'description', 'status', 'priority', 'assignees', 'creator', 'parent', 'subtasks', 'repeat', 'labels', 'created_at'),
+            'files' => $task->files->map->summary(),
+            'events' => $task->events->map->only('id', 'field', 'old', 'new', 'user', 'created_at'),
             'start_date' => $task->start_date?->toDateString(),
             'due_date' => $task->due_date?->toDateString(),
             'clickup_url' => $task->clickup ? "https://app.clickup.com/t/{$task->clickup->clickup_id}" : null,
             'can_delete' => $isAdmin || ($task->creator_id === $user->id && $project->roleOf($user) === 'member'),
             'comments' => $task->comments->map(fn ($c) => [
-                ...$c->only('id', 'body', 'created_at', 'user', 'author_name'),
+                ...$c->only('id', 'body', 'mentions', 'created_at', 'user', 'author_name'),
+                'files' => $c->files->map->summary(),
                 'can_delete' => $isAdmin || $c->user_id === $user->id,
             ]),
         ];
@@ -106,7 +111,7 @@ class ProjectController extends Controller
     {
         Gate::authorize('manage', $project);
         $project->delete();
-        Inertia::flash('message', 'Đã xoá dự án');
+        Inertia::flash('message', 'Đã chuyển dự án vào thùng rác');
 
         return redirect()->route('workspace', $workspace);
     }

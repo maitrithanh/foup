@@ -43,9 +43,12 @@ class CreateTask extends FoupTool
         if (isset($fields['description'])) {
             $fields['description'] = RichText::fromMarkdown($request->string('description'));
         }
-        $task = DB::transaction(fn () => $project->updateTask(
-            $project->addTask($this->user(), ['title' => $data['title'], 'parent_id' => $parent?->id])->refresh(), $fields, $this->user(),
-        ));
+        $task = DB::transaction(function () use ($project, $data, $parent, $fields) {
+            $task = $project->addTask($this->user(), ['title' => $data['title'], 'parent_id' => $parent?->id]);
+            $project->updateTask($task, $fields, $this->user());
+
+            return $task;
+        });
 
         return Response::json(['task' => "{$project->key}-{$task->number}", 'url' => $this->taskUrl($project, $task)]);
     }

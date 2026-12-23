@@ -20,7 +20,7 @@ const add = () => {
     if (user) setRole(user.id, user.role === 'guest' ? 'viewer' : 'member');
     picked.value = undefined;
 };
-const destroy = async () => (await ask(`Xoá dự án “${props.project.name}”?`, 'Mọi việc, tài liệu và bình luận bên trong cũng bị xoá. Không thể hoàn tác.', 'Xoá dự án')) && router.delete(base.value);
+const destroy = async () => (await ask(`Xoá dự án “${props.project.name}”?`, 'Dự án vào thùng rác cùng mọi việc và tài liệu, khôi phục được trong 30 ngày.', 'Xoá dự án')) && router.delete(base.value);
 </script>
 
 <template>
@@ -69,7 +69,7 @@ const destroy = async () => (await ask(`Xoá dự án “${props.project.name}�
         </section>
 
         <section class="card border-destructive/40 flex flex-wrap items-center justify-between gap-4 p-5">
-            <div><h2>Xoá dự án</h2><p class="text-muted-foreground mt-1">Xoá vĩnh viễn mọi việc, tài liệu và bình luận trong dự án.</p></div>
+            <div><h2>Xoá dự án</h2><p class="text-muted-foreground mt-1">Dự án vào thùng rác và khôi phục được trong 30 ngày.</p></div>
             <button class="btn btn-destructive" @click="destroy">Xoá dự án</button>
         </section>
         </div>

@@ -3,23 +3,25 @@
 namespace App\Models;
 
 use Database\Factories\UserFactory;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 
 #[Fillable(['name', 'email', 'password', 'avatar'])]
 #[Hidden(['password', 'remember_token', 'pivot'])]
-class User extends Authenticatable
+class User extends Authenticatable implements MustVerifyEmail
 {
     /** Số hình vẽ có sẵn cho avatar và icon workspace; khớp với DRAWINGS trong lib.js. */
     public const DRAWINGS = 16;
 
     /** @use HasFactory<UserFactory> */
-    use HasApiTokens, HasFactory;
+    use HasApiTokens, HasFactory, Notifiable;
 
     protected $attributes = ['is_admin' => false, 'locked_at' => null, 'avatar' => null];
 
@@ -33,10 +35,17 @@ class User extends Authenticatable
         ];
     }
 
-    /** Lời mời còn hạn để báo trong app; người đổi email sau khi được mời thì phải dùng liên kết. */
+    /**
+     * Lời mời còn hạn gửi tới email này, để báo trong app.
+     * Chỉ email đã xác minh mới thấy, vì ai cũng đăng ký được bằng email của người khác.
+     */
     public function pendingInvitations(): Collection
     {
-        return $this->hasMany(Invitation::class)->where('expires_at', '>', now())->with('workspace', 'inviter')->latest('updated_at')->get()
+        if (! $this->hasVerifiedEmail()) {
+            return new Collection;
+        }
+
+        return Invitation::where('email', $this->email)->whereHas('workspace')->where('expires_at', '>', now())->with('workspace', 'inviter')->latest('updated_at')->get()
             ->filter->isFor($this)->values();
     }
 
