@@ -1,0 +1,31 @@
+<?php
+
+return [
+    'array' => 'Giá trị không hợp lệ.',
+    'between' => 'Giá trị không hợp lệ.',
+    'boolean' => 'Giá trị không hợp lệ.',
+    'current_password' => 'Mật khẩu hiện tại không đúng.',
+    'date_format' => 'Ngày không hợp lệ.',
+    'distinct' => 'Giá trị bị trùng.',
+    'email' => 'Hãy nhập email hợp lệ.',
+    'exists' => 'Mục đã chọn không tồn tại.',
+    'image' => 'Hãy chọn một ảnh.',
+    'in' => 'Giá trị không hợp lệ.',
+    'integer' => 'Giá trị không hợp lệ.',
+    'max' => ['string' => 'Tối đa :max ký tự.', 'file' => 'Ảnh tối đa 2 MB.'],
+    'mimes' => 'Chỉ nhận ảnh PNG, JPG hoặc WebP.',
+    'min' => ['string' => 'Cần ít nhất :min ký tự.'],
+    'numeric' => 'Hãy nhập số.',
+    'present' => 'Thiếu dữ liệu.',
+    'regex' => 'Định dạng không hợp lệ.',
+    'required' => 'Không được để trống.',
+    'required_without' => 'Hãy chọn một hình.',
+    'required_with' => 'Hãy nhập mật khẩu hiện tại.',
+    'string' => 'Giá trị không hợp lệ.',
+    'uploaded' => 'Ảnh tải lên thất bại, tối đa 2 MB.',
+    'unique' => 'Giá trị này đã được dùng.',
+    'custom' => [
+        'confirm' => ['in' => 'Tên chưa khớp.'],
+        'key' => ['regex' => 'Dùng 2 đến 6 chữ cái hoặc số, bắt đầu bằng chữ.'],
+    ],
+];

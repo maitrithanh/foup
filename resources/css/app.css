@@ -1,0 +1,274 @@
+@import 'tailwindcss';
+
+@theme {
+    --font-sans: 'Google Sans', ui-sans-serif, system-ui, sans-serif;
+    --color-background: light-dark(#ffffff, #0f1322);
+    --color-foreground: light-dark(#1a2138, #f1f4fb);
+    --color-popover: light-dark(#ffffff, #181d30);
+    --color-sidebar: light-dark(#ffffff, #141929);
+    --color-muted: light-dark(#eaf0fd, #222941);
+    --color-muted-foreground: light-dark(#5a6480, #a3adc8);
+    --color-border: light-dark(#dfe6f5, #2a3250);
+    --color-primary: light-dark(#1a5ce0, #6ba0ff);
+    --color-primary-foreground: light-dark(#ffffff, #0b1530);
+    --color-ring: light-dark(#7fa8fa, #5f8ff0);
+    --color-destructive: light-dark(#d92549, #ff8199);
+    --color-violet: light-dark(#7a4df0, #b39bff);
+    --color-info: light-dark(#0881c4, #4cc3f7);
+    --color-warning: light-dark(#c96400, #ffb34d);
+    --color-success: light-dark(#0e8f56, #44d694);
+}
+
+@layer base {
+    :root {
+        --sidebar: 15rem;
+    }
+    :root {
+        color-scheme: light dark;
+    }
+    * {
+        border-color: var(--color-border);
+    }
+    body {
+        @apply bg-background text-foreground text-sm antialiased;
+        /* Reka khoá cuộn trang mỗi khi mở menu, làm thanh cuộn biến mất và giao diện giật ngang. Nền sau hộp thoại được chặn cuộn ở app.js. */
+        overflow: visible !important;
+        padding-right: 0 !important;
+    }
+    button:not(:disabled) {
+        cursor: pointer;
+    }
+    :focus-visible {
+        outline: 2px solid var(--color-ring);
+        outline-offset: 1px;
+    }
+    /* Thanh cuộn mảnh dạng viên thuốc: vùng bấm 10px, phần nhìn thấy 4px, đậm lên khi rê chuột. */
+    ::-webkit-scrollbar {
+        width: 10px;
+        height: 10px;
+    }
+    ::-webkit-scrollbar-track,
+    ::-webkit-scrollbar-corner {
+        background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+        border: 3px solid transparent;
+        border-radius: 9999px;
+        background: color-mix(in srgb, var(--color-muted-foreground) 35%, transparent) padding-box;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+        border-width: 2px;
+        background-color: color-mix(in srgb, var(--color-muted-foreground) 65%, transparent);
+    }
+    @supports not selector(::-webkit-scrollbar) {
+        * {
+            scrollbar-width: thin;
+            scrollbar-color: color-mix(in srgb, var(--color-muted-foreground) 35%, transparent) transparent;
+        }
+    }
+    h1 {
+        @apply text-xl font-semibold tracking-tight;
+    }
+    h2 {
+        @apply text-sm font-semibold;
+    }
+    ::placeholder {
+        color: var(--color-muted-foreground);
+        opacity: 1;
+    }
+    input[type='search']::-webkit-search-cancel-button {
+        display: none;
+    }
+}
+
+@layer components {
+    .btn {
+        @apply inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-md px-3.5 text-sm font-medium whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50 pointer-coarse:h-10 [&_svg]:size-4 [&_svg]:shrink-0;
+    }
+    .btn-primary {
+        @apply bg-primary text-primary-foreground hover:bg-primary/85 shadow-xs;
+    }
+    .btn-outline {
+        @apply bg-background hover:bg-muted border shadow-xs;
+    }
+    .btn-ghost {
+        @apply text-muted-foreground hover:bg-muted hover:text-foreground;
+    }
+    .btn-danger {
+        @apply text-destructive hover:bg-destructive/10;
+    }
+    .btn-destructive {
+        @apply bg-destructive text-background hover:bg-destructive/90 shadow-xs;
+    }
+    .btn-icon {
+        @apply w-9 px-0 pointer-coarse:w-10;
+    }
+    .btn-sm {
+        @apply h-8 px-2.5 pointer-coarse:h-10;
+    }
+    .btn-sm.btn-icon {
+        @apply w-8 px-0 pointer-coarse:w-10;
+    }
+    /* 16px trên điện thoại để iOS không tự phóng to khi chạm vào ô nhập. */
+    .checkbox {
+        @apply bg-background hover:border-primary checked:border-primary checked:bg-primary indeterminate:border-primary indeterminate:bg-primary relative grid size-4 shrink-0 cursor-pointer appearance-none place-items-center rounded border border-muted-foreground/50 disabled:cursor-default disabled:opacity-50;
+    }
+    .checkbox::after {
+        content: '';
+        @apply bg-primary-foreground size-3 opacity-0;
+        mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 6.3 5 8.7l4.5-5'/%3E%3C/svg%3E") center / contain no-repeat;
+    }
+    .checkbox:indeterminate::after {
+        mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M3 6h6'/%3E%3C/svg%3E");
+    }
+    .checkbox:is(:checked, :indeterminate)::after {
+        @apply opacity-100;
+    }
+    .field {
+        @apply bg-background focus-visible:border-ring focus-visible:ring-ring/30 h-9 w-full min-w-0 rounded-md border px-3 text-base shadow-xs outline-none transition-[border-color,box-shadow] focus-visible:ring-3 aria-invalid:border-destructive md:text-sm;
+    }
+    textarea.field {
+        @apply field-sizing-content h-auto resize-none py-2;
+    }
+    .card {
+        @apply bg-background rounded-xl border shadow-xs;
+    }
+    .badge {
+        @apply text-muted-foreground inline-flex h-5 items-center rounded-md border px-1.5 text-xs font-medium whitespace-nowrap;
+    }
+    .rt-tool {
+        @apply text-muted-foreground hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-40 inline-flex size-7 items-center justify-center rounded-md pointer-coarse:size-9 [&_svg]:size-4;
+    }
+    .rt-tool.is-active {
+        @apply bg-primary/10 text-primary;
+    }
+    .rich {
+        @apply leading-relaxed break-words;
+    }
+    .rich .tiptap {
+        @apply outline-none;
+    }
+    .document .tiptap {
+        @apply min-h-[50vh] text-base;
+    }
+    .rich .tiptap > * + * {
+        @apply mt-2;
+    }
+    .document .tiptap > * + * {
+        @apply mt-3;
+    }
+    .rich h1 {
+        @apply mt-5! text-xl;
+    }
+    .rich h2 {
+        @apply mt-5! text-lg;
+    }
+    .rich h3 {
+        @apply mt-4! text-base font-semibold;
+    }
+    .rich .tiptap > :first-child {
+        @apply mt-0!;
+    }
+    .rich ul {
+        @apply list-disc pl-5;
+    }
+    .rich ol {
+        @apply list-decimal pl-5;
+    }
+    .rich li > * + * {
+        @apply mt-1;
+    }
+    .rich a {
+        @apply text-primary underline underline-offset-2;
+    }
+    .rich blockquote {
+        @apply text-muted-foreground border-l-2 pl-3;
+    }
+    .rich code {
+        @apply bg-muted rounded px-1 py-0.5 text-[0.9em];
+    }
+    .rich pre {
+        @apply bg-muted overflow-x-auto rounded-lg p-3;
+    }
+    .rich pre code {
+        @apply bg-transparent p-0;
+    }
+    .rich hr {
+        @apply my-5;
+    }
+    .rich p.is-editor-empty:first-child::before {
+        @apply text-muted-foreground pointer-events-none float-left h-0;
+        content: attr(data-placeholder);
+    }
+    .menu {
+        @apply bg-popover text-foreground z-50 max-h-(--reka-popper-available-height) min-w-44 overflow-y-auto rounded-lg border p-1 shadow-lg;
+    }
+    .menu-item {
+        @apply data-highlighted:bg-muted relative flex min-h-8 w-full cursor-default items-center gap-2 rounded-md px-2 py-1.5 text-sm outline-none select-none data-disabled:opacity-50 pointer-coarse:min-h-10 [&_svg]:size-4 [&_svg]:shrink-0;
+    }
+    details[open] > summary .folder-arrow {
+        rotate: 90deg;
+    }
+    /* Bố cục hai cột dùng hết chiều ngang; hẹp thì xếp chồng. */
+    /* Ghim dưới thanh logo (h-14) ở màn hình nhỏ, sát mép trên từ lg. */
+    .page-header {
+        @apply bg-background sticky top-14 z-10 flex h-14 items-center border-b px-4 md:px-6 lg:top-0;
+    }
+
+    .page-grid {
+        @apply grid grid-cols-1 items-start gap-6 px-4 py-6 md:px-6 xl:grid-cols-[minmax(0,1fr)_minmax(22rem,28rem)] 2xl:grid-cols-[minmax(0,1fr)_minmax(28rem,34rem)];
+    }
+    .overlay {
+        @apply fixed inset-0 z-50 bg-black/50;
+    }
+    .dialog {
+        @apply bg-popover fixed top-1/2 left-1/2 z-50 w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-xl border p-6 shadow-lg outline-none;
+    }
+    /* Popup việc chỉ phủ vùng nội dung: từ lg, thanh bên vẫn sáng và bấm được. */
+    .overlay-content {
+        @apply lg:left-(--sidebar);
+    }
+    .dialog-task {
+        @apply inset-0 mx-auto flex w-auto max-w-7xl translate-0 flex-col overflow-hidden overscroll-contain p-0 max-sm:rounded-none max-sm:border-0 sm:inset-6 lg:left-[calc(var(--sidebar)+1.5rem)];
+    }
+}
+
+/* Chỉ mờ nhanh cho lớp nổi (popup, menu, thông báo). Trang, danh sách và nút không có hiệu ứng, để bấm là thấy ngay. */
+@media (prefers-reduced-motion: no-preference) {
+    .overlay,
+    .dialog,
+    .menu {
+        animation: fade-in 100ms ease-out;
+    }
+    /* Tên khác lúc mở: trùng tên thì trình duyệt không chạy lại hiệu ứng. */
+    .overlay[data-state='closed'],
+    .dialog[data-state='closed'],
+    .menu[data-state='closed'] {
+        animation: fade-out 80ms ease-in forwards;
+    }
+    .fade-enter-active,
+    .fade-leave-active,
+    .toast-enter-active,
+    .toast-leave-active {
+        transition: opacity 120ms ease-out;
+    }
+    .fade-enter-from,
+    .fade-leave-to,
+    .toast-enter-from,
+    .toast-leave-to {
+        opacity: 0;
+    }
+    .toast-leave-active {
+        position: absolute;
+    }
+    @keyframes fade-in {
+        from {
+            opacity: 0;
+        }
+    }
+    @keyframes fade-out {
+        to {
+            opacity: 0;
+        }
+    }
+}

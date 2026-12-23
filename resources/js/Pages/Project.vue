@@ -1,0 +1,304 @@
+<script setup>
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
+import { computed, defineAsyncComponent, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
+import { ChevronRight, Columns3, List, Plus, Search } from '@lucide/vue';
+import { DialogContent, DialogPortal, DialogRoot } from 'reka-ui';
+import AssigneePicker from '../Components/AssigneePicker.vue';
+import AvatarStack from '../Components/AvatarStack.vue';
+import Collapsible from '../Components/Collapsible.vue';
+import DatePicker from '../Components/DatePicker.vue';
+import Icon from '../Components/Icon.vue';
+import InlineCell from '../Components/InlineCell.vue';
+import OptionIcon from '../Components/OptionIcon.vue';
+import Picker from '../Components/Picker.vue';
+import ProjectHeader from '../Components/ProjectHeader.vue';
+import TaskPanel from '../Components/TaskPanel.vue';
+import { ask, day, find, isClosed, isOverdue, PRIORITIES, STATUSES, toast, userOption } from '../lib';
+
+const RichText = defineAsyncComponent(() => import('../Components/RichText.vue'));
+
+const props = defineProps({ project: Object, tasks: Array, assignable: Array, task: Object });
+const page = usePage();
+const base = computed(() => `/w/${page.props.workspace.slug}/p/${props.project.key}`);
+const canEdit = computed(() => props.project.role !== 'viewer');
+
+const view = ref(localStorage.getItem('view') === 'board' ? 'board' : 'list');
+watch(view, (v) => localStorage.setItem('view', v));
+const search = ref('');
+const who = ref('all');
+const people = computed(() => [
+    { value: 'all', label: 'Mọi người' },
+    { value: 'none', label: 'Chưa giao' },
+    ...props.assignable.map((u) => ({ ...userOption(u), label: u.id === page.props.user.id ? `${u.name} (tôi)` : u.name })),
+]);
+
+const shown = computed(() => {
+    const q = search.value.trim().toLowerCase();
+    return props.tasks
+        .filter((t) => (!q || t.title.toLowerCase().includes(q) || `${props.project.key}-${t.number}`.toLowerCase() === q)
+            && (who.value === 'all' || (who.value === 'none' ? !t.assignees.length : t.assignees.some((u) => u.id === who.value))))
+        .sort((a, b) => a.position - b.position || a.id - b.id);
+});
+const groups = computed(() => STATUSES.map((s) => ({ ...s, status: s.value, items: shown.value.filter((t) => t.status === s.value) })));
+
+const total = computed(() => props.tasks.filter((t) => t.status !== 'cancelled').length);
+const done = computed(() => props.tasks.filter((t) => t.status === 'done').length);
+const percent = computed(() => (total.value ? Math.round((done.value / total.value) * 100) : 0));
+
+const saved = (t, { assignees, ...data }) => {
+    if (data.status && data.status !== t?.status) return `Đã chuyển sang “${find(STATUSES, data.status).label}”`;
+    if ('position' in data) return 'Đã sắp xếp lại';
+    if (data.priority) return data.priority === 'none' ? 'Đã bỏ ưu tiên' : `Đã đặt ưu tiên “${find(PRIORITIES, data.priority).label}”`;
+    if (assignees) return assignees.length ? `Đã giao cho ${assignees.map((u) => u.name).join(', ')}` : 'Đã bỏ người làm';
+    if ('due_date' in data) return data.due_date ? `Đã đặt hạn chót ${day(data.due_date)}` : 'Đã bỏ hạn chót';
+    if ('start_date' in data) return data.start_date ? `Đã đặt ngày bắt đầu ${day(data.start_date)}` : 'Đã bỏ ngày bắt đầu';
+    return 'Đã lưu thay đổi';
+};
+const patch = (number, { assignees, ...data }, { close = false, onSuccess, ...options } = {}) => {
+    const message = saved(props.tasks.find((t) => t.number === number), { ...data, ...(assignees && { assignees }) });
+    options.onSuccess = () => {
+        toast(message);
+        onSuccess?.();
+    };
+    router
+        .optimistic((p) => ({
+            tasks: p.tasks.map((t) => (t.number === number
+                ? { ...t, ...data, ...(assignees && { assignees }) }
+                : t)),
+            ...(p.task?.number === number && { task: { ...p.task, ...data, ...(assignees && { assignees }) } }),
+        }))
+        .patch(`${base.value}/${number}`, assignees ? { ...data, assignee_ids: assignees.map((u) => u.id) } : { ...data, ...(close && { close }) }, { preserveScroll: true, preserveState: true, async: !close, ...options });
+};
+
+// Tên và mô tả đang sửa, theo số của việc. Chỉ xoá khi server đã lưu, nên lưu lỗi thì chữ vẫn còn.
+const edits = reactive({});
+const saving = ref(null);
+const saveEdits = (number, close = false) => {
+    if (!edits[number]?.title?.trim()) delete edits[number]?.title;
+    const data = { ...edits[number] };
+    if (!Object.keys(data).length || saving.value === number) return false;
+    saving.value = number;
+    patch(number, data, {
+        close,
+        onSuccess: () => Object.keys(data).forEach((k) => edits[number][k] === data[k] && delete edits[number][k]),
+        onFinish: () => {
+            saving.value = null;
+            if (close && Object.keys(edits[number]).length) closed.value = null; // chưa lưu được: mở lại
+        },
+    });
+    return true;
+};
+const warn = (e) => Object.values(edits).some((d) => Object.keys(d).length) && e.preventDefault();
+window.addEventListener('beforeunload', warn);
+
+// Đóng ngay khi bấm, không chờ server; giữ việc cuối cùng để hiệu ứng đóng còn nội dung.
+const closed = ref(null);
+const shownTask = ref(null);
+watch(() => props.task, (t) => {
+    if (!t) return;
+    edits[t.number] ??= {};
+    shownTask.value = t;
+}, { immediate: true });
+const close = () => {
+    const { id, number } = props.task;
+    closed.value = id;
+    // Có sửa thì một yêu cầu vừa lưu vừa về danh sách, thay vì hai yêu cầu chạy chồng nhau.
+    if (!saveEdits(number, true)) router.visit(base.value, { preserveState: true, preserveScroll: true });
+};
+// Việc vừa đóng chỉ mở lại khi người dùng chuyển tới một việc, không phải vì dữ liệu cũ về muộn.
+const off = router.on('before', ({ detail: { visit } }) => {
+    const leaving = visit.method === 'get' && !visit.only.length;
+    if (leaving && creating.value && Object.keys(edits.new).length) {
+        cancelCreate().then(() => creating.value || router.visit(visit.url));
+        return false;
+    }
+    if (visit.method === 'get' && !visit.only.length && visit.url.pathname !== base.value) closed.value = null;
+});
+// Tải sẵn trình soạn thảo khi rảnh, để popup đầu tiên hiện đủ ngay.
+onMounted(() => setTimeout(() => import('../Components/RichText.vue'), 300));
+onUnmounted(() => {
+    off();
+    window.removeEventListener('beforeunload', warn);
+});
+
+// Việc mới dùng chung popup với việc có sẵn; mọi thứ giữ ở đây tới khi bấm Tạo việc.
+const creating = ref(false);
+const add = (status) => {
+    edits.new = {};
+    shownTask.value = { id: 'new', number: 'new', title: '', description: null, status, priority: 'none', assignees: [], start_date: null, due_date: null, subtasks: [], comments: [] };
+    creating.value = true;
+};
+const create = () => {
+    const { title, description } = edits.new;
+    if (!title?.trim() || saving.value === 'new') return;
+    const { status, priority, start_date, due_date, assignees } = shownTask.value;
+    saving.value = 'new';
+    router.post(`${base.value}/tasks`, { title, description, status, priority, start_date, due_date, assignee_ids: assignees.map((u) => u.id) }, {
+        preserveScroll: true,
+        preserveState: true,
+        onSuccess: () => { creating.value = false; edits.new = {}; },
+        onFinish: () => (saving.value = null),
+    });
+};
+const cancelCreate = async () => {
+    if (Object.keys(edits.new).length && !(await ask('Bỏ việc đang tạo?', 'Nội dung vừa nhập sẽ mất.', 'Bỏ'))) return;
+    creating.value = false;
+    edits.new = {};
+};
+const dialogOpen = computed(() => creating.value || (!!props.task && props.task.id !== closed.value));
+// Bấm thanh bên hay thông báo không phải là đóng popup; đi trang khác thì phần đang sửa tự lưu.
+const keepOpen = (e) => e.target.closest?.('#sidebar, [role=status]') && e.preventDefault();
+const assign = (t, ids) => {
+    const known = [...props.assignable, ...t.assignees];
+    patch(t.number, { assignees: ids.map((id) => known.find((u) => u.id === id)).sort((a, b) => a.name.localeCompare(b.name, 'vi')) });
+};
+const isNew = computed(() => shownTask.value?.number === 'new');
+const change = (number, data) => (isNew.value ? Object.assign(shownTask.value, data) : patch(number, data));
+const submit = () => (isNew.value ? create() : canEdit.value && saveEdits(shownTask.value.number));
+
+// ponytail: vị trí là trung điểm số thực, hết độ chính xác sau ~50 lần chèn cùng một khe; khi đó đánh số lại cả cột.
+const open = (t) => `${base.value}/${t.number}`;
+const dragging = ref(null);
+const over = ref(null);
+const drop = (group, before) => {
+    const moved = dragging.value;
+    dragging.value = over.value = null;
+    if (!moved || before?.id === moved.id) return;
+    const items = group.items.filter((t) => t.id !== moved.id);
+    const i = before ? items.findIndex((t) => t.id === before.id) : items.length;
+    const prev = items[i - 1]?.position;
+    const next = items[i]?.position;
+    const position = prev == null ? (next ?? 1000) - (next == null ? 0 : 1000) : next == null ? prev + 1000 : (prev + next) / 2;
+    patch(moved.number, { status: group.status, position });
+};
+</script>
+
+<template>
+    <Head :title="task ? task.title : project.name" />
+    <!-- inert: khi popup mở, phím Tab và trình đọc màn hình bỏ qua danh sách phía sau. -->
+    <div :inert="dialogOpen">
+        <ProjectHeader :project current="tasks">
+            <div class="text-muted-foreground flex items-center gap-2 text-xs tabular-nums" role="img" :aria-label="`Đã xong ${done} trên ${total} việc`">
+                <span class="bg-border h-1.5 w-16 overflow-hidden rounded-full"><span class="bg-success block h-full rounded-full" :style="{ width: `${percent}%` }" /></span>
+                {{ done }}/{{ total }}
+            </div>
+        </ProjectHeader>
+
+        <div class="px-4 py-4 md:px-6">
+            <Collapsible v-if="project.description" class="mb-4 max-w-5xl"><RichText :html="project.description" class="text-muted-foreground" /></Collapsible>
+            <div class="flex flex-wrap items-center gap-2">
+                <div class="relative w-full sm:w-60">
+                    <Search class="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" aria-hidden="true" />
+                    <input v-model="search" type="search" aria-label="Tìm việc" placeholder="Tìm việc" class="field pl-8.5" />
+                </div>
+                <Picker v-model="who" label="Lọc theo người làm" :options="people" class="max-w-52" />
+                <div class="bg-muted ml-auto flex rounded-lg p-0.75" role="group" aria-label="Kiểu xem">
+                    <button
+                        v-for="v in [{ key: 'list', label: 'Danh sách', icon: List }, { key: 'board', label: 'Bảng', icon: Columns3 }]" :key="v.key"
+                        class="flex h-7.5 items-center gap-1.5 rounded-md px-2.5 font-medium transition-colors pointer-coarse:h-9" :class="view === v.key ? 'bg-background text-primary shadow-xs' : 'text-muted-foreground hover:text-foreground'"
+                        :aria-pressed="view === v.key" @click="view = v.key"
+                    ><component :is="v.icon" class="size-4" aria-hidden="true" />{{ v.label }}</button>
+                </div>
+            </div>
+
+            <div v-if="view === 'list'" class="@container mt-5 grid grid-cols-1 gap-7">
+                <details v-for="g in groups" :key="g.status" class="group/section relative" :open="g.status !== 'cancelled'">
+                    <summary class="flex h-9 cursor-pointer list-none items-center gap-2 rounded-md [&::-webkit-details-marker]:hidden">
+                        <ChevronRight class="text-muted-foreground size-4 transition-transform group-open/section:rotate-90" aria-hidden="true" />
+                        <span class="inline-flex h-6 items-center gap-1.5 rounded-md px-2" :class="g.tint"><OptionIcon :option="g" class="size-3.5!" /><h2 class="text-[0.8125rem]">{{ g.label }}</h2></span>
+                        <span class="text-muted-foreground tabular-nums">{{ g.items.length }}</span>
+                    </summary>
+                    <button v-if="canEdit && !isClosed(g)" class="btn btn-ghost btn-sm absolute top-0.5 right-0" :aria-label="`Thêm việc vào ${g.label}`" @click="add(g.status)"><Plus />Thêm việc</button>
+                    <ul>
+                        <li v-if="g.items.length" aria-hidden="true" class="text-muted-foreground hidden h-8 grid-cols-[2rem_4rem_minmax(0,1fr)_10rem_8rem_8rem] items-center gap-x-2 pr-3 pl-2 text-xs @3xl:grid">
+                            <span /><span>Mã</span><span>Tên</span><span class="px-2">Người làm</span><span class="px-2">Hạn chót</span><span class="px-2">Ưu tiên</span>
+                        </li>
+                        <li
+                            v-for="t in g.items" :key="t.id"
+                            class="hover:bg-muted/50 grid min-h-11 @3xl:min-h-9 @3xl:py-0.5 grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-x-2 border-t py-1 pr-3 pl-2 @3xl:grid-cols-[2rem_4rem_minmax(0,1fr)_10rem_8rem_8rem]" :class="{ 'bg-primary/8!': task?.id === t.id }"
+                        >
+                            <InlineCell :label="`Trạng thái của ${t.title}: ${g.label}`" :disabled="!canEdit" class="[&>button]:size-8 [&>button]:justify-center [&>button]:p-0">
+                                <OptionIcon :option="g" />
+                                <template #editor="{ close: done }"><Picker default-open variant="icon" :label="`Trạng thái của ${t.title}`" :options="STATUSES" :model-value="t.status" @update:model-value="patch(t.number, { status: $event })" @close="done" /></template>
+                            </InlineCell>
+                            <span class="text-muted-foreground text-xs tabular-nums @max-3xl:hidden">{{ project.key }}-{{ t.number }}</span>
+                            <Link :href="open(t)" preserve-state preserve-scroll class="min-w-0 py-1 break-words @3xl:py-0.5" :class="{ 'text-muted-foreground': isClosed(t) }">
+                                <span class="@3xl:line-clamp-1">{{ t.title }}</span>
+                                <span v-if="t.parent" class="text-muted-foreground block truncate text-xs">Thuộc {{ t.parent.title }}</span>
+                                <!-- Khung hẹp: gom thông tin phụ thành một dòng dưới tên. -->
+                                <span class="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-3 text-xs @3xl:hidden">
+                                    <span class="tabular-nums">{{ project.key }}-{{ t.number }}</span>
+                                    <span v-if="t.priority !== 'none'" class="flex items-center gap-1"><OptionIcon :option="find(PRIORITIES, t.priority)" class="size-3.5!" />{{ find(PRIORITIES, t.priority).label }}</span>
+                                    <span v-if="t.due_date" :class="{ 'text-destructive font-medium': isOverdue(t) }">{{ day(t.due_date) }}</span>
+                                </span>
+                            </Link>
+                            <AvatarStack v-if="t.assignees.length" :users="t.assignees" class="@3xl:hidden" />
+                            <InlineCell :label="`Người làm ${t.title}: ${t.assignees.map((u) => u.name).join(', ') || 'chưa giao'}`" :disabled="!canEdit" class="@max-3xl:hidden">
+                                <template v-if="t.assignees.length"><AvatarStack :users="t.assignees" /><span v-if="t.assignees.length === 1" class="truncate">{{ t.assignees[0].name }}</span></template>
+                                <Icon v-else name="userAdd" class="empty text-muted-foreground size-4 opacity-60" />
+                                <template #editor="{ close: done }"><AssigneePicker default-open :users="assignable" :assignees="t.assignees" @save="assign(t, $event)" @close="done" /></template>
+                            </InlineCell>
+                            <InlineCell :label="`Hạn chót của ${t.title}: ${day(t.due_date) || 'chưa đặt'}${isOverdue(t) ? ', quá hạn' : ''}`" :disabled="!canEdit" class="@max-3xl:hidden">
+                                <span v-if="t.due_date" class="tabular-nums" :class="isOverdue(t) ? 'text-destructive font-medium' : 'text-muted-foreground'">{{ day(t.due_date) }}</span>
+                                <Icon v-else name="calendarAdd" class="empty text-muted-foreground size-4 opacity-60" />
+                                <template #editor="{ close: done }"><DatePicker default-open label="Hạn chót" :overdue="isOverdue(t)" :model-value="t.due_date?.slice(0, 10) ?? null" @update:model-value="patch(t.number, { due_date: $event })" @close="done" /></template>
+                            </InlineCell>
+                            <InlineCell :label="`Ưu tiên của ${t.title}: ${find(PRIORITIES, t.priority).label}`" :disabled="!canEdit" class="@max-3xl:hidden">
+                                <OptionIcon :option="find(PRIORITIES, t.priority)" :class="t.priority === 'none' && 'empty opacity-60'" /><template v-if="t.priority !== 'none'">{{ find(PRIORITIES, t.priority).label }}</template>
+                                <template #editor="{ close: done }"><Picker default-open variant="ghost" label="Ưu tiên" :options="PRIORITIES" :model-value="t.priority" @update:model-value="patch(t.number, { priority: $event })" @close="done" /></template>
+                            </InlineCell>
+                        </li>
+                    </ul>
+                </details>
+            </div>
+
+            <div v-else class="relative -mx-4 mt-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-4 md:-mx-6 md:scroll-px-6 md:px-6">
+                <section
+                    v-for="g in groups" :key="g.status" class="flex w-72 min-w-52 flex-1 snap-start flex-col rounded-xl border p-2 max-md:min-w-[80vw]"
+                    :class="dragging && over === g.status ? 'border-ring bg-primary/5' : 'bg-muted/40 border-transparent'"
+                    @dragover.prevent="over = g.status" @drop.prevent="drop(g)"
+                >
+                    <div class="flex h-8 items-center gap-2 px-1.5">
+                        <span class="inline-flex h-6 items-center gap-1.5 rounded-md px-2" :class="g.tint"><OptionIcon :option="g" class="size-3.5!" /><h2 class="text-[0.8125rem]">{{ g.label }}</h2></span><span class="text-muted-foreground tabular-nums">{{ g.items.length }}</span>
+                    </div>
+                    <ul class="mt-1.5 flex min-h-20 flex-1 flex-col gap-2">
+                        <li
+                            v-for="t in g.items" :key="t.id" :draggable="canEdit"
+                            class="bg-background hover:border-ring rounded-lg border shadow-xs transition-colors" :class="{ 'opacity-40': dragging?.id === t.id, 'border-ring': task?.id === t.id }"
+                            @dragstart="dragging = t; $event.dataTransfer.setData('text/plain', t.title)" @dragend="dragging = over = null"
+                            @dragover.prevent @drop.prevent.stop="drop(g, t)"
+                        >
+                            <Link :href="open(t)" preserve-state preserve-scroll draggable="false" class="block rounded-lg p-3">
+                                <span class="text-muted-foreground text-xs tabular-nums">{{ project.key }}-{{ t.number }}</span>
+                                <span class="mt-0.5 block font-medium break-words">{{ t.title }}</span>
+                                <span v-if="t.priority !== 'none' || t.due_date || t.assignees.length" class="text-muted-foreground mt-2.5 flex min-h-6 flex-wrap items-center gap-x-3 gap-y-1.5 text-xs whitespace-nowrap">
+                                    <span v-if="t.priority !== 'none'" class="flex items-center gap-1"><OptionIcon :option="find(PRIORITIES, t.priority)" class="size-3.5!" />{{ find(PRIORITIES, t.priority).label }}</span>
+                                    <span v-if="t.due_date" :class="{ 'text-destructive font-medium': isOverdue(t) }">{{ day(t.due_date) }}</span>
+                                    <AvatarStack v-if="t.assignees.length" :users="t.assignees" class="ml-auto" />
+                                </span>
+                            </Link>
+                        </li>
+                        <li v-if="canEdit && !isClosed(g)" key="add">
+                            <button class="text-muted-foreground hover:bg-muted hover:text-foreground flex h-9 w-full items-center gap-2 rounded-lg px-2 transition-colors pointer-coarse:h-11" :aria-label="`Thêm việc vào ${g.label}`" @click="add(g.status)"><Plus class="size-4 shrink-0" aria-hidden="true" />Thêm việc</button>
+                        </li>
+                    </ul>
+                </section>
+            </div>
+        </div>
+    </div>
+
+    <DialogRoot :modal="false" :open="dialogOpen" @update:open="$event || (creating ? cancelCreate() : close())">
+        <DialogPortal>
+            <Transition name="fade"><div v-if="dialogOpen" class="overlay overlay-content" @touchmove.prevent /></Transition>
+            <DialogContent
+                class="dialog dialog-task" :aria-describedby="undefined" @interact-outside="keepOpen"
+                @open-auto-focus.prevent="(isNew ? $event.target.querySelector('textarea') : $event.target).focus()" @keydown.ctrl.s.prevent="submit" @keydown.meta.s.prevent="submit"
+            >
+                <TaskPanel
+                    v-if="shownTask" :key="shownTask.id" :task="shownTask" :is-new :project :assignable :base :can-edit="canEdit" :edits="edits[shownTask.number]" :saving="saving === shownTask.number"
+                    @patch="change" @save="submit" @leave="$event !== 'new' && saveEdits($event)"
+                />
+            </DialogContent>
+        </DialogPortal>
+    </DialogRoot>
+</template>

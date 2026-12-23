@@ -1,0 +1,75 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+
+class AuthController extends Controller
+{
+    public function login(Request $request)
+    {
+        $data = $request->validate(['email' => 'required|email', 'password' => 'required|string']);
+
+        // Tài khoản bị khoá nhận cùng thông báo với sai mật khẩu.
+        if (! Auth::attempt([...$data, fn ($q) => $q->whereNull('locked_at')], $request->boolean('remember'))) {
+            throw ValidationException::withMessages(['email' => __('auth.failed')]);
+        }
+        $request->session()->regenerate();
+        Inertia::flash('message', "Chào {$request->user()->name}");
+
+        return redirect()->intended('/');
+    }
+
+    public function register(Request $request)
+    {
+        $user = User::create($request->validate([
+            'name' => 'required|string|max:255',
+            'email' => 'required|email|max:255|unique:users',
+            'password' => ['required', 'string', Password::min(8)],
+        ]));
+        Auth::login($user);
+        $request->session()->regenerate();
+        Inertia::flash('message', 'Đã tạo tài khoản');
+
+        return redirect()->intended('/');
+    }
+
+    public function logout(Request $request)
+    {
+        Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+        Inertia::flash('message', 'Đã đăng xuất');
+
+        return redirect('/login');
+    }
+
+    public function updateAccount(Request $request)
+    {
+        $user = $request->user();
+        $data = $request->validate([
+            'name' => 'required|string|max:255',
+            'email' => ['required', 'email', 'max:255', Rule::unique('users')->ignore($user)],
+            'avatar' => ['nullable', 'integer', 'between:1,'.User::DRAWINGS],
+            'current_password' => 'nullable|required_with:password|current_password',
+            'password' => ['nullable', 'string', Password::min(8)],
+        ]);
+        $user->fill(Arr::only($data, ['name', 'email', 'avatar']));
+        if ($data['password'] ?? null) {
+            $user->password = $data['password'];
+        }
+        $user->save();
+        // AuthenticateSession so hash này; cập nhật để phiên hiện tại không bị đăng xuất.
+        Auth::login($user);
+        Inertia::flash('message', 'Đã lưu tài khoản');
+
+        return back();
+    }
+}

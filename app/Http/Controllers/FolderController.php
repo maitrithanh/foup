@@ -1,0 +1,62 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Folder;
+use App\Models\Workspace;
+use App\Support\IconUpload;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+
+class FolderController extends Controller
+{
+    public function store(Request $request, Workspace $workspace)
+    {
+        return $this->save($request, $workspace, $workspace->folders()->make());
+    }
+
+    public function update(Request $request, Workspace $workspace, Folder $folder)
+    {
+        return $this->save($request, $workspace, $folder);
+    }
+
+    private function save(Request $request, Workspace $workspace, Folder $folder)
+    {
+        Gate::authorize('manage', $workspace);
+        $data = $request->validate([
+            'name' => 'required|string|max:80',
+            'icon' => ['nullable', 'string', Rule::when(fn ($input) => $input->icon !== $folder->icon, 'regex:/^[a-zA-Z0-9]{1,20}$/')],
+            'color' => 'nullable|integer|between:0,7',
+            'file' => 'nullable|'.IconUpload::RULES,
+            // Biểu mẫu kèm ảnh không gửi được mảng rỗng nên gửi null.
+            'project_ids' => 'present|nullable|array',
+            'project_ids.*' => ['integer', Rule::exists('projects', 'id')->where('workspace_id', $workspace->id)],
+        ]);
+        $old = $folder->icon;
+        $icon = $request->file('file')?->store('folders', 'public') ?? $data['icon'] ?? null;
+        DB::transaction(function () use ($workspace, $folder, $data, $icon) {
+            $folder->fill(['name' => $data['name'], 'color' => $data['color'] ?? null, 'icon' => $icon])->save();
+            $workspace->projects()->where('folder_id', $folder->id)->update(['folder_id' => null]);
+            $workspace->projects()->whereIn('id', $data['project_ids'] ?? [])->update(['folder_id' => $folder->id]);
+        });
+        if ($old !== $icon) {
+            IconUpload::delete($old);
+        }
+        Inertia::flash('message', $folder->wasRecentlyCreated ? 'Đã tạo thư mục' : 'Đã lưu thư mục');
+
+        return back();
+    }
+
+    public function destroy(Workspace $workspace, Folder $folder)
+    {
+        Gate::authorize('manage', $workspace);
+        $folder->delete();
+        IconUpload::delete($folder->icon);
+        Inertia::flash('message', 'Đã xoá thư mục');
+
+        return back();
+    }
+}

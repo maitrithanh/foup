@@ -1,0 +1,179 @@
+<script setup>
+import { Link, router, useForm, usePage } from '@inertiajs/vue3';
+import { CornerDownRight, ExternalLink, Plus, Trash2, X } from '@lucide/vue';
+import { DialogClose, DialogTitle } from 'reka-ui';
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { ask, find, isClosed, isOverdue, PRIORITIES, STATUSES } from '../lib';
+import AssigneePicker from './AssigneePicker.vue';
+import Avatar from './Avatar.vue';
+import Collapsible from './Collapsible.vue';
+import DatePicker from './DatePicker.vue';
+import OptionIcon from './OptionIcon.vue';
+import Picker from './Picker.vue';
+
+const RichText = defineAsyncComponent(() => import('./RichText.vue'));
+
+const props = defineProps({ task: Object, project: Object, assignable: Array, base: String, canEdit: Boolean, edits: Object, saving: Boolean, isNew: Boolean });
+const emit = defineEmits(['patch', 'save', 'leave']);
+const url = computed(() => `${props.base}/${props.task.number}`);
+const errors = computed(() => usePage().props.errors ?? {});
+
+// Tên và mô tả nằm trong `edits` tới khi bấm Lưu hoặc đóng; các thuộc tính khác lưu ngay khi chọn.
+const title = computed({
+    get: () => props.edits.title ?? props.task.title,
+    set: (v) => (v === props.task.title ? delete props.edits.title : (props.edits.title = v)),
+});
+const dirty = computed(() => Object.keys(props.edits).length > 0);
+const discard = () => {
+    Object.keys(props.edits).forEach((k) => delete props.edits[k]);
+    editing.value = false;
+};
+
+// Mô tả mặc định chỉ để xem; bấm vào mới mở trình soạn thảo.
+const description = ref();
+const editing = ref(props.isNew || 'description' in props.edits);
+const editDescription = (e) => {
+    if (e.target.closest('a') || !getSelection().isCollapsed) return; // mở liên kết hoặc bôi đen để chép
+    editing.value = true;
+};
+const settle = () => !props.isNew && !('description' in props.edits) && (editing.value = false);
+watch(() => props.saving, (now) => now || settle());
+// composedPath: nút trong trình soạn thảo có thể đã bị gỡ khỏi trang khi sự kiện tới đây.
+const clickOutside = (e) => editing.value && !e.composedPath().includes(description.value) && settle();
+onMounted(() => document.addEventListener('click', clickOutside));
+onBeforeUnmount(() => document.removeEventListener('click', clickOutside));
+// Chuyển sang việc khác hoặc bấm Back khi đang sửa dở thì vẫn lưu.
+onBeforeUnmount(() => emit('leave', props.task.number));
+const save = (data) => emit('patch', props.task.number, data);
+const saveAssignees = (ids) => {
+    const people = [...props.assignable, ...props.task.assignees];
+    save({ assignees: ids.map((id) => people.find((u) => u.id === id)).sort((a, b) => a.name.localeCompare(b.name, 'vi')) });
+};
+const subtask = useForm({ title: '', parent_id: props.task.id });
+const addSubtask = () => subtask.post(`${props.base}/tasks`, { preserveScroll: true, onSuccess: () => subtask.reset('title') });
+// Mở việc hoặc có bình luận mới thì hiện phần mới nhất.
+const thread = ref();
+const toLatest = () => thread.value && (thread.value.scrollTop = thread.value.scrollHeight);
+onMounted(toLatest);
+watch(() => props.task.comments.length, toLatest, { flush: 'post' });
+const comment = useForm({ body: '' });
+const addComment = () => comment.body.trim() && !comment.processing && comment.post(`${url.value}/comments`, { preserveScroll: true, onSuccess: () => comment.reset() });
+const removeComment = async (c) =>
+    (await ask('Xoá bình luận này?', 'Không thể hoàn tác.', 'Xoá bình luận')) && router.delete(`${url.value}/comments/${c.id}`, { preserveScroll: true });
+const remove = async () => {
+    const extra = props.task.subtasks.length ? `${props.task.subtasks.length} việc con và mọi` : 'Mọi';
+    if (await ask(`Xoá “${props.task.title}”?`, `${extra} bình luận cũng bị xoá. Không thể hoàn tác.`, 'Xoá việc')) router.delete(url.value);
+};
+const time = (v) => new Date(v).toLocaleString('vi', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+</script>
+
+<template>
+    <header class="flex h-13 shrink-0 items-center gap-1 border-b pr-3 pl-5 sm:pl-6">
+        <span class="text-muted-foreground min-w-0 truncate">{{ project.name }}</span>
+        <span class="text-muted-foreground mr-auto pl-1.5 font-medium tabular-nums">{{ isNew ? 'Việc mới' : `${project.key}-${task.number}` }}</span>
+        <a v-if="task.clickup_url" :href="task.clickup_url" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm"><ExternalLink />Mở trong ClickUp</a>
+        <button v-if="task.can_delete" class="btn btn-ghost btn-sm btn-icon" aria-label="Xoá việc" title="Xoá việc" @click="remove"><Trash2 /></button>
+        <DialogClose class="btn btn-ghost btn-sm btn-icon" aria-label="Đóng" title="Đóng (Esc)"><X /></DialogClose>
+    </header>
+
+    <!-- Rộng: việc bên trái, bình luận bên phải với ô viết luôn ở đáy. Hẹp: xếp chồng và cuộn chung. -->
+    <div class="min-h-0 flex-1 overscroll-contain max-md:overflow-y-auto md:grid" :class="!isNew && 'md:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_24rem]'">
+        <DialogTitle class="sr-only">{{ isNew ? 'Việc mới' : task.title }}</DialogTitle>
+        <div class="min-h-0 overscroll-contain p-5 md:overflow-y-auto md:px-8 md:py-6">
+            <Link v-if="task.parent" :href="`${base}/${task.parent.number}`" preserve-state preserve-scroll class="text-muted-foreground hover:text-foreground mb-2 flex items-center gap-1.5">
+                <CornerDownRight class="size-3.5 shrink-0" aria-hidden="true" /><span class="truncate">Thuộc {{ task.parent.title }}</span>
+            </Link>
+            <textarea
+                v-model="title" aria-label="Tên việc" :placeholder="isNew ? 'Việc cần làm là gì?' : 'Tên việc'" rows="1" maxlength="255" :readonly="!canEdit"
+                class="field-sizing-content block w-full resize-none rounded-md text-xl leading-snug font-semibold tracking-tight outline-offset-4"
+                @keydown.enter.prevent="$emit('save')"
+            />
+            <p v-if="errors.title" role="alert" class="text-destructive mt-1">{{ errors.title }}</p>
+            <dl class="mt-4 grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-y-0.5 xl:grid-cols-[5.5rem_minmax(0,1fr)_5.5rem_minmax(0,1fr)] [&_dt]:text-muted-foreground">
+                <dt>Trạng thái</dt>
+                <dd><Picker variant="ghost" label="Trạng thái" :options="STATUSES" :disabled="!canEdit" :model-value="task.status" @update:model-value="save({ status: $event })" /></dd>
+                <dt>Người làm</dt>
+                <dd><AssigneePicker :users="assignable" :assignees="task.assignees" :disabled="!canEdit" @save="saveAssignees" /></dd>
+                <dt>Ưu tiên</dt>
+                <dd><Picker variant="ghost" label="Ưu tiên" :options="PRIORITIES" :disabled="!canEdit" :model-value="task.priority" @update:model-value="save({ priority: $event })" /></dd>
+                <dt>Bắt đầu</dt>
+                <dd><DatePicker label="Bắt đầu" :disabled="!canEdit" :model-value="task.start_date" @update:model-value="save({ start_date: $event })" /></dd>
+                <dt>Hạn chót</dt>
+                <dd><DatePicker label="Hạn chót" :disabled="!canEdit" :overdue="isOverdue(task)" :model-value="task.due_date" @update:model-value="save({ due_date: $event })" /></dd>
+            </dl>
+            <p v-if="errors.due_date || errors.start_date" role="alert" class="text-destructive mt-2">{{ errors.due_date || errors.start_date }}</p>
+            <section ref="description" class="mt-6">
+                <div class="flex h-7 items-center justify-between">
+                    <h2>Mô tả</h2>
+                    <button v-if="canEdit && !editing && task.description" class="btn btn-ghost btn-sm" aria-label="Sửa mô tả" @click="editing = true">Sửa</button>
+                </div>
+                <RichText
+                    v-if="editing" class="mt-1.5" :html="edits.description ?? task.description" editable :autofocus="!isNew" label="Mô tả"
+                    placeholder="Thêm bối cảnh, liên kết, tiêu chí hoàn thành" @change="edits.description = $event"
+                />
+                <Collapsible v-else-if="task.description" class="mt-1" :class="canEdit && 'hover:bg-muted/50 -mx-2 cursor-text rounded-lg px-2 py-1'" @click="canEdit && editDescription($event)">
+                    <RichText :html="task.description" />
+                </Collapsible>
+                <button v-else-if="canEdit" class="text-muted-foreground hover:bg-muted/50 -mx-2 mt-1 block w-[calc(100%+1rem)] rounded-lg px-2 py-2 text-left" @click="editing = true">Thêm mô tả</button>
+                <p v-else class="text-muted-foreground mt-1">Chưa có mô tả.</p>
+            </section>
+            <section v-if="!isNew && !task.parent && (canEdit || task.subtasks.length)" class="mt-6">
+                <h2>Việc con <span v-if="task.subtasks.length" class="text-muted-foreground font-normal tabular-nums">{{ task.subtasks.filter((s) => s.status === 'done').length }}/{{ task.subtasks.length }}</span></h2>
+                <ul class="mt-1.5">
+                    <li v-for="s in task.subtasks" :key="s.id">
+                        <Link :href="`${base}/${s.number}`" preserve-state preserve-scroll class="hover:bg-muted -mx-2 flex min-h-8 items-center gap-2 rounded-md px-2 py-1">
+                            <OptionIcon :option="find(STATUSES, s.status)" /><span class="min-w-0 break-words" :class="{ 'text-muted-foreground': isClosed(s) }">{{ s.title }}</span>
+                        </Link>
+                    </li>
+                </ul>
+                <form v-if="canEdit" class="mt-1.5 flex gap-2" @submit.prevent="addSubtask">
+                    <input v-model="subtask.title" aria-label="Tên việc con" placeholder="Thêm việc con" required maxlength="255" class="field" />
+                    <button class="btn btn-outline btn-icon" aria-label="Thêm việc con" :disabled="subtask.processing"><Plus /></button>
+                </form>
+            </section>
+        </div>
+        <aside v-if="!isNew" aria-label="Bình luận" class="bg-muted/40 flex min-h-0 flex-col max-md:border-t md:border-l">
+            <h2 class="flex h-11 shrink-0 items-center gap-2 px-4 md:border-b">Bình luận <span v-if="task.comments.length" class="text-muted-foreground font-normal tabular-nums">{{ task.comments.length }}</span></h2>
+            <div ref="thread" class="flex min-h-0 flex-1 flex-col gap-3 overscroll-contain px-4 pb-4 md:overflow-y-auto md:pt-4">
+                <p class="text-muted-foreground flex items-center gap-2 text-xs">
+                    <span class="bg-muted-foreground/50 mx-2 size-1.5 shrink-0 rounded-full" aria-hidden="true" />
+                    <span class="min-w-0 flex-1 truncate">{{ task.creator?.name ?? (task.clickup_url ? 'ClickUp' : 'Tài khoản đã xoá') }} tạo việc này</span>
+                    <time :datetime="task.created_at" class="shrink-0">{{ time(task.created_at) }}</time>
+                </p>
+                <article v-for="c in task.comments" :key="c.id" class="group bg-background rounded-xl border p-3">
+                    <header class="flex h-6 items-center gap-2">
+                        <Avatar :user="c.user ?? { id: 0, name: '?' }" />
+                        <span class="min-w-0 truncate text-[0.8125rem] font-semibold">{{ c.user?.name ?? (c.author_name ? `${c.author_name} (ClickUp)` : 'Tài khoản đã xoá') }}</span>
+                        <time :datetime="c.created_at" class="text-muted-foreground ml-auto shrink-0 text-xs">{{ time(c.created_at) }}</time>
+                        <button v-if="c.can_delete" class="text-muted-foreground hover:text-destructive -mr-1 grid size-6 shrink-0 place-items-center rounded opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100" aria-label="Xoá bình luận" title="Xoá" @click="removeComment(c)"><Trash2 class="size-3.5" /></button>
+                    </header>
+                    <p class="mt-2 leading-relaxed break-words whitespace-pre-wrap">{{ c.body }}</p>
+                </article>
+            </div>
+            <form class="shrink-0 px-4 pb-4" @submit.prevent="addComment">
+                <div class="bg-background focus-within:border-ring focus-within:ring-ring/30 rounded-xl border shadow-xs focus-within:ring-3">
+                    <textarea
+                        v-model="comment.body" aria-label="Bình luận" placeholder="Viết bình luận" required maxlength="5000" rows="1"
+                        class="field-sizing-content block max-h-48 min-h-10 w-full resize-none bg-transparent px-3 pt-2.5 text-base outline-none md:text-sm" @keydown.ctrl.enter="addComment" @keydown.meta.enter="addComment"
+                    />
+                    <div class="flex items-center justify-between gap-2 p-1.5 pl-3">
+                        <span class="text-muted-foreground text-xs pointer-coarse:invisible">Ctrl + Enter để gửi</span>
+                        <button class="btn btn-primary btn-sm" aria-label="Gửi bình luận" :disabled="comment.processing || !comment.body.trim()">Gửi</button>
+                    </div>
+                </div>
+            </form>
+        </aside>
+    </div>
+
+    <footer v-if="canEdit" class="flex h-14 shrink-0 items-center gap-2 border-t px-5 sm:px-6">
+        <template v-if="isNew">
+            <DialogClose class="btn btn-outline ml-auto">Huỷ</DialogClose>
+            <button class="btn btn-primary" :disabled="!title.trim() || saving" @click="$emit('save')">Tạo việc</button>
+        </template>
+        <template v-else>
+        <p role="status" class="text-muted-foreground mr-auto">{{ saving ? 'Đang lưu…' : dirty ? 'Có thay đổi chưa lưu' : 'Đã lưu' }}</p>
+        <button v-if="dirty && !saving" class="btn btn-ghost" @click="discard">Bỏ thay đổi</button>
+        <button class="btn btn-primary" title="Lưu (Ctrl+S)" :disabled="!dirty || saving" @click="$emit('save')">Lưu</button>
+        </template>
+    </footer>
+</template>

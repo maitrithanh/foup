@@ -1,0 +1,259 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Invitation;
+use App\Models\Task;
+use App\Models\User;
+use App\Models\Workspace;
+use App\Support\IconUpload;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+
+class WorkspaceController extends Controller
+{
+    public function home(Request $request)
+    {
+        $workspace = $request->user()->workspaces()->orderBy('name')->first();
+
+        return $workspace ? redirect()->route('workspace', $workspace) : Inertia::render('Home');
+    }
+
+    public function store(Request $request)
+    {
+        $data = $request->validate(['name' => 'required|string|max:80']);
+
+        $workspace = DB::transaction(function () use ($data, $request) {
+            $slug = Str::slug($data['name']) ?: 'workspace';
+            if (Workspace::where('slug', $slug)->exists()) {
+                $slug .= '-'.Str::lower(Str::random(5));
+            }
+            $workspace = Workspace::create(['name' => $data['name'], 'slug' => $slug]);
+            $workspace->members()->attach($request->user(), ['role' => 'owner']);
+
+            return $workspace;
+        });
+        Inertia::flash('message', 'Đã tạo workspace');
+
+        return redirect()->route('workspace', $workspace);
+    }
+
+    /** Trang chủ workspace: việc đang mở được giao cho tôi. */
+    public function show(Request $request, Workspace $workspace)
+    {
+        $user = $request->user();
+
+        $visible = fn () => $workspace->projectsVisibleTo($user);
+
+        return Inertia::render('MyTasks', [
+            'progress' => $visible()->withCount([
+                'tasks as total' => fn ($q) => $q->where('status', '!=', 'cancelled'),
+                'tasks as done' => fn ($q) => $q->where('status', 'done'),
+            ])->get()->map->only('id', 'name', 'key', 'total', 'done'),
+            'recent' => Task::with(['project:id,key', 'assignees:id,name,avatar'])
+                ->whereIn('project_id', $visible()->select('id')->reorder())
+                ->latest('updated_at')->latest('id')->limit(8)->get(['id', 'project_id', 'number', 'title', 'status', 'updated_at']),
+            'tasks' => Task::with('project:id,key,name')
+                ->whereIn('project_id', $visible()->select('id')->reorder())
+                ->whereHas('assignees', fn ($q) => $q->whereKey($user->id))
+                ->whereNotIn('status', ['done', 'cancelled'])
+                ->orderByRaw('due_date is null, due_date')->orderBy('id')
+                ->get(['id', 'project_id', 'number', 'title', 'status', 'priority', 'due_date']),
+        ]);
+    }
+
+    public function settings(Request $request, Workspace $workspace)
+    {
+        $canManage = $workspace->isManagedBy($request->user());
+
+        return Inertia::render('WorkspaceSettings', [
+            'members' => $workspace->members()->orderBy('name')->get()
+                ->map(fn (User $u) => ['id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'avatar' => $u->avatar, 'role' => $u->pivot->role]),
+            'mcpEnabled' => $workspace->mcp_enabled,
+            'invitations' => $canManage
+                ? $workspace->invitations()->where('expires_at', '>', now())->latest()->get()
+                    ->map(fn (Invitation $i) => [...$i->only('id', 'email', 'role'), 'url' => route('invite', $i->token)])
+                : [],
+        ]);
+    }
+
+    public function update(Request $request, Workspace $workspace)
+    {
+        Gate::authorize('manage', $workspace);
+        $workspace->update($request->validate([
+            'name' => 'sometimes|required|string|max:80',
+            'mcp_enabled' => 'sometimes|required|boolean',
+        ]));
+        Inertia::flash('message', $request->has('mcp_enabled') ? ($workspace->mcp_enabled ? 'Đã bật kết nối AI' : 'Đã tắt kết nối AI') : 'Đã lưu workspace');
+
+        return back();
+    }
+
+    public function updateIcon(Request $request, Workspace $workspace)
+    {
+        Gate::authorize('manage', $workspace);
+        $request->validate([
+            'drawing' => ['required_without:file', 'integer', 'between:1,'.User::DRAWINGS],
+            'file' => 'required_without:drawing|'.IconUpload::RULES,
+        ]);
+        $old = $workspace->icon;
+        $workspace->icon = $request->file('file')?->store('workspaces', 'public') ?? (string) $request->integer('drawing');
+        $workspace->save();
+        IconUpload::delete($old);
+        Inertia::flash('message', 'Đã đổi icon');
+
+        return back();
+    }
+
+    public function destroy(Request $request, Workspace $workspace)
+    {
+        Gate::authorize('own', $workspace);
+        $request->validate(['confirm' => ['required', Rule::in([$workspace->name])]]);
+        $icons = $workspace->folders()->pluck('icon')->push($workspace->icon);
+        $workspace->delete();
+        $icons->each(fn (?string $icon) => IconUpload::delete($icon));
+        Inertia::flash('message', 'Đã xoá workspace');
+
+        return redirect('/');
+    }
+
+    public function updateMember(Request $request, Workspace $workspace, User $user)
+    {
+        Gate::authorize('manage', $workspace);
+        $role = $request->validate(['role' => ['required', Rule::in([...Workspace::ROLES, 'owner'])]])['role'];
+
+        DB::transaction(function () use ($request, $workspace, $user, $role) {
+            $this->lockMembers($workspace);
+            abort_if($this->freshRole($workspace, $user) === 'owner', 403);
+            if ($role === 'owner') {
+                // Chuyển quyền sở hữu: luôn có đúng một chủ sở hữu.
+                abort_unless($this->freshRole($workspace, $request->user()) === 'owner', 403);
+                $workspace->members()->updateExistingPivot($request->user()->id, ['role' => 'admin']);
+            }
+            $workspace->members()->updateExistingPivot($user->id, ['role' => $role]);
+        });
+        Inertia::flash('message', 'Đã đổi vai trò');
+
+        return back();
+    }
+
+    /** Quản trị xoá thành viên, hoặc thành viên tự rời đi. */
+    public function removeMember(Request $request, Workspace $workspace, User $user)
+    {
+        $leaving = $user->is($request->user());
+        $leaving || Gate::authorize('manage', $workspace);
+
+        DB::transaction(function () use ($workspace, $user) {
+            $this->lockMembers($workspace);
+            abort_if($this->freshRole($workspace, $user) === 'owner', 403);
+            $projects = $workspace->projects()->pluck('id');
+            DB::table('project_user')->whereIn('project_id', $projects)->where('user_id', $user->id)->delete();
+            DB::table('task_user')->where('user_id', $user->id)
+                ->whereIn('task_id', Task::whereIn('project_id', $projects)->select('id'))->delete();
+            $workspace->members()->detach($user);
+        });
+
+        Inertia::flash('message', $leaving ? "Bạn đã rời {$workspace->name}" : "Đã xoá {$user->name} khỏi workspace");
+
+        return $leaving ? redirect('/') : back();
+    }
+
+    private function lockMembers(Workspace $workspace): void
+    {
+        DB::table('user_workspace')->where('workspace_id', $workspace->id)->lockForUpdate()->get();
+    }
+
+    private function freshRole(Workspace $workspace, User $user): string
+    {
+        return $workspace->members()->whereKey($user->id)->firstOrFail()->pivot->role;
+    }
+
+    public function invite(Request $request, Workspace $workspace)
+    {
+        Gate::authorize('manage', $workspace);
+        $data = $request->validate([
+            'email' => 'required|email|max:255',
+            'role' => ['required', Rule::in(Workspace::ROLES)],
+        ]);
+        if ($workspace->members()->where('email', $data['email'])->exists()) {
+            throw ValidationException::withMessages(['email' => 'Người này đã ở trong workspace.']);
+        }
+        // Mời lại cùng email thì thay liên kết cũ.
+        $workspace->invitations()->updateOrCreate(
+            ['email' => $data['email']],
+            ['role' => $data['role'], 'token' => Str::random(48), 'expires_at' => now()->addDays(7),
+                'invited_by' => $request->user()->id, 'user_id' => User::where('email', $data['email'])->value('id')],
+        );
+        Inertia::flash('message', 'Đã tạo lời mời');
+
+        return back();
+    }
+
+    public function revokeInvite(Workspace $workspace, Invitation $invitation)
+    {
+        Gate::authorize('manage', $workspace);
+        $invitation->delete();
+        Inertia::flash('message', 'Đã thu hồi lời mời');
+
+        return back();
+    }
+
+    public function showInvite(Request $request, string $token)
+    {
+        $invitation = Invitation::with('workspace', 'inviter')->where('token', $token)->where('expires_at', '>', now())->first();
+        $user = $request->user();
+        if ($invitation && ! $user) {
+            // Đăng nhập hoặc đăng ký xong thì quay lại đây.
+            redirect()->setIntendedUrl($request->url());
+        }
+
+        return Inertia::render('Invite', [
+            'invite' => $invitation ? [
+                ...$invitation->summary(),
+                'email' => $invitation->email,
+                'matches' => $invitation->isFor($user),
+                'members' => $invitation->workspace->members()->count(),
+            ] : null,
+        ])->toResponse($request)->setStatusCode($invitation ? 200 : 404);
+    }
+
+    public function acceptInvite(Request $request, string $token)
+    {
+        $invitation = $this->findInvite($token);
+        abort_unless($invitation->isFor($request->user()), 403);
+
+        DB::transaction(function () use ($invitation, $request) {
+            // Không ghi đè vai trò nếu đã là thành viên.
+            DB::table('user_workspace')->insertOrIgnore([
+                'workspace_id' => $invitation->workspace_id, 'user_id' => $request->user()->id,
+                'role' => $invitation->role, 'created_at' => now(), 'updated_at' => now(),
+            ]);
+            $invitation->delete();
+        });
+
+        Inertia::flash('message', "Bạn đã vào {$invitation->workspace->name}");
+
+        return redirect()->route('workspace', $invitation->workspace);
+    }
+
+    public function declineInvite(Request $request, string $token)
+    {
+        $invitation = $this->findInvite($token);
+        abort_unless($invitation->isFor($request->user()), 403);
+        $invitation->delete();
+        Inertia::flash('message', 'Đã từ chối lời mời');
+
+        // Trang lời mời không còn gì để xem sau khi từ chối.
+        return url()->previous() === route('invite', $token) ? redirect('/') : back();
+    }
+
+    private function findInvite(string $token): Invitation
+    {
+        return Invitation::with('workspace')->where('token', $token)->where('expires_at', '>', now())->firstOrFail();
+    }
+}
